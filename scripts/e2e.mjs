@@ -4,7 +4,7 @@
 // Uso: npm run build && npm run fixtures && node scripts/e2e.mjs [carpeta-capturas]
 import { createRequire } from 'node:module'
 import { spawn } from 'node:child_process'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 const { chromium } = createRequire(import.meta.url)('playwright')
@@ -181,6 +181,18 @@ try {
     await shot('10-compensatorias')
     await page.getByRole('button', { name: /Ajustes/ }).click()
     await shot('11-ajustes')
+    // Exportar a Excel: se descarga y se puede leer.
+    for (const [boton, prefijo] of [['⬇︎ Cuentas y trabajo', 'Cuentas_y_trabajo_'], ['⬇︎ Descuentos', 'Descuentos_']]) {
+      const [descarga] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), page.getByRole('button', { name: boton }).click()])
+      const nombre = descarga.suggestedFilename()
+      if (!nombre.startsWith(prefijo) || !nombre.endsWith('.xlsx')) errores.push(`nombre de exportación inesperado: ${nombre}`)
+      const ruta = join(shots, `${esquema}-${nombre}`)
+      await descarga.saveAs(ruta)
+      const firma = readFileSync(ruta).subarray(0, 2).toString()
+      if (firma !== 'PK') errores.push(`la exportación ${nombre} no es un .xlsx`)
+    }
+    await page.getByText('✓ Descargado').first().waitFor()
+    await shot('26-exportar')
     // Tema elegido a mano, distinto al del teléfono.
     const contrario = esquema === 'light' ? '🌙 Oscuro' : '☀️ Claro'
     await page.getByRole('button', { name: contrario }).click()

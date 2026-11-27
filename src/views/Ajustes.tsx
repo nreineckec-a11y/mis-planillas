@@ -4,6 +4,8 @@ import { fechaHora } from '../lib/format'
 import { resumenAdvertencias } from '../lib/importar'
 import type { Advertencia, Registro, Tipo } from '../lib/model'
 import { useMostrarFotos, useTema } from '../lib/prefs'
+import { entregarArchivo, type Entrega } from '../lib/descargar'
+import { exportarCuentas, exportarDescuentos, MIME_XLSX, nombreArchivo } from '../lib/exportar'
 import { useDatos } from '../state'
 
 const NOMBRE: Record<Tipo, string> = { cuentas: 'Cuentas por cobrar', descuentos: 'Descuentos' }
@@ -95,6 +97,8 @@ export default function Ajustes() {
         <Bloque tipo="descuentos" r={descuentos} obsoleto={obsoletos.includes('descuentos')} />
         <Bloque tipo="cuentas" r={cuentas} obsoleto={obsoletos.includes('cuentas')} />
 
+        <Exportar />
+
         <Card className="mt-3 text-sm">
           <h2 className="font-semibold">Apariencia</h2>
           <Segmented
@@ -136,5 +140,71 @@ export default function Ajustes() {
         </p>
       </div>
     </>
+  )
+}
+
+function Exportar() {
+  const { cuentas, descuentos, cambios } = useDatos()
+  const [estado, setEstado] = useState<{ cual: string; r: Entrega | 'error' } | null>(null)
+  const [ocupado, setOcupado] = useState<string | null>(null)
+  const exportar = async (cual: string, base: string, generar: () => Uint8Array) => {
+    setOcupado(cual)
+    setEstado(null)
+    try {
+      const datos = generar()
+      setEstado({ cual, r: await entregarArchivo(nombreArchivo(base), datos, MIME_XLSX) })
+    } catch {
+      setEstado({ cual, r: 'error' })
+    } finally {
+      setOcupado(null)
+    }
+  }
+  const mensaje = (cual: string) => {
+    if (estado?.cual !== cual) return null
+    const textos: Record<Entrega | 'error', string> = {
+      compartido: '✓ Listo',
+      descargado: '✓ Descargado',
+      cancelado: 'Cancelado',
+      error: 'No se pudo generar el archivo.',
+    }
+    return <span className="text-xs text-slate-500 dark:text-slate-400">{textos[estado.r]}</span>
+  }
+  const boton = 'min-h-12 w-full rounded-xl border border-teal-700 font-semibold text-teal-800 disabled:opacity-50 dark:border-teal-500 dark:text-teal-300'
+  return (
+    <Card className="mt-3 text-sm">
+      <h2 className="font-semibold">Exportar a Excel</h2>
+      <p className="mt-1 text-slate-600 dark:text-slate-300">
+        Arma un .xlsx con lo que ves en la app, incluidos los cambios hechos aquí y los cálculos. Usa las mismas hojas y columnas que tus Excel, así que
+        también se puede volver a cargar.
+      </p>
+      <div className="mt-3 space-y-2">
+        <div>
+          <button
+            type="button"
+            className={boton}
+            disabled={!cuentas || ocupado !== null}
+            onClick={() => cuentas && exportar('cuentas', 'Cuentas_y_trabajo', () => exportarCuentas(cuentas, cambios))}
+          >
+            {ocupado === 'cuentas' ? 'Generando…' : '⬇︎ Cuentas y trabajo'}
+          </button>
+          {mensaje('cuentas')}
+        </div>
+        <div>
+          <button
+            type="button"
+            className={boton}
+            disabled={!descuentos || ocupado !== null}
+            onClick={() => descuentos && exportar('descuentos', 'Descuentos', () => exportarDescuentos(descuentos))}
+          >
+            {ocupado === 'descuentos' ? 'Generando…' : '⬇︎ Descuentos'}
+          </button>
+          {mensaje('descuentos')}
+        </div>
+      </div>
+      <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+        En el teléfono se abre el menú de compartir (Guardar en Archivos, WhatsApp, correo); en el computador se descarga. Las fotos incrustadas no se
+        exportan.
+      </p>
+    </Card>
   )
 }

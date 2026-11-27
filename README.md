@@ -80,6 +80,15 @@ Para incrustarlas a partir de enlaces: `python3 scripts/incrustar-fotos.py Descu
 1. **Recomendada: foto incrustada.** Insertar la imagen en la celda de la columna **`Foto`** de su fila (Insertar → Imagen, o `ws.add_image()` con openpyxl, anclada a esa celda). La app la lee del archivo: funciona sin conexión y no pide nada a ningún sitio. Si la misma foto se repite en varias filas, se guarda una sola vez. Conviene reducirlas a ~360 px de ancho (≈25 KB cada una).
 2. **Enlace `https://`** en la columna `Foto` (texto, hipervínculo o `=IMAGEN("https://…")`), y opcionalmente una versión liviana en `Miniatura`. Ojo: muchos sitios de bancos protegen sus imágenes contra robots y en el iPhone no cargan desde otra app; por eso la opción 1 es la confiable. Las fotos por enlace que sí cargan quedan guardadas para verlas sin conexión (el sitio ve que se pidió la imagen, no los datos del Excel).
 
+## Exportar a Excel
+
+Ajustes → **Exportar a Excel** genera, en el dispositivo:
+
+- **Cuentas y trabajo**: hoja Resumen con totales, `Personal - Resumen`, `Personal - Detalle`, `Trabajo - Horas extra <año>` y `Trabajo - Compensatorias <año>`, con los cambios hechos en la app ya aplicados, los montos y saldos calculados, y una columna **Origen** (Excel / agregado o cambiado en la app). Horas extra y compensatorias van ordenadas por fecha.
+- **Descuentos**: `Resumen` (título del mes y filas por tarjeta) y `Por día` con todas las columnas, el amarillo de "no verificado" y los enlaces de foto. Las fotos incrustadas no se exportan.
+
+Las hojas usan los mismos nombres y encabezados que los Excel de origen, así que el archivo se puede volver a cargar en la app; si se carga el de cuentas, la app reconoce sus propios cambios como incluidos y los quita del aviso morado. En el teléfono se abre el menú de compartir (Guardar en Archivos, WhatsApp, correo); en el computador se descarga. El .xlsx lo arma un escritor propio (`src/lib/xlsx/writer.ts`), sin servidor.
+
 ## Apariencia
 
 Ajustes → Apariencia: **Automático** (sigue al teléfono), **Claro** u **Oscuro**.

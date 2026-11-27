@@ -15,13 +15,15 @@ describe('privacidad', () => {
   const fuentes = archivos(SRC).map((p) => ({ p, src: readFileSync(p, 'utf8') }))
 
   it('el código no hace requests de red', () => {
-    const prohibido = /\bfetch\s*\(|XMLHttpRequest|sendBeacon|new\s+WebSocket|EventSource|navigator\.share/
+    // (navigator.share no envía nada por sí solo: abre el menú de compartir y la persona elige.)
+    const prohibido = /\bfetch\s*\(|XMLHttpRequest|sendBeacon|new\s+WebSocket|EventSource/
     const culpables = fuentes.filter((f) => prohibido.test(f.src)).map((f) => f.p)
     expect(culpables).toEqual([])
   })
 
   it('no hay URLs externas en el código salvo los enlaces que vienen del Excel', () => {
-    const conUrl = fuentes.filter((f) => /https?:\/\/(?!www\.w3\.org)/.test(f.src)).map((f) => f.p)
+    // Los namespaces XML del formato .xlsx son nombres, no direcciones que se visiten.
+    const conUrl = fuentes.filter((f) => /https?:\/\/(?!www\.w3\.org|schemas\.openxmlformats\.org)/.test(f.src)).map((f) => f.p)
     expect(conUrl).toEqual([])
   })
 
