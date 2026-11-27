@@ -11,7 +11,7 @@ function crearPref<T>(clave: string, porDefecto: T, alCambiar?: (v: T) => void) 
     alCambiar?.(v)
     oyentes.forEach((cb) => cb())
   }
-  const usar = (): [T, (v: T) => void] => [
+  const usePref = (): [T, (v: T) => void] => [
     useSyncExternalStore(
       (cb) => {
         oyentes.add(cb)
@@ -21,11 +21,11 @@ function crearPref<T>(clave: string, porDefecto: T, alCambiar?: (v: T) => void) 
     ),
     fijar,
   ]
-  return { usar, leer: () => valor }
+  return { usePref, leer: () => valor }
 }
 
 const fotos = crearPref<boolean>('fotos', true)
-export const useMostrarFotos = fotos.usar
+export const useMostrarFotos = fotos.usePref
 
 // ---------- Tema ----------
 
@@ -42,7 +42,7 @@ function aplicarTema(t: Tema) {
 }
 
 const tema = crearPref<Tema>('tema', 'auto', aplicarTema)
-export const useTema = tema.usar
+export const useTema = tema.usePref
 
 /** Aplica el tema guardado antes de dibujar la app y sigue al teléfono en modo automático. */
 export function iniciarTema() {
