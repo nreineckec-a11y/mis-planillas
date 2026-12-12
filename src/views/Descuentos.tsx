@@ -13,6 +13,7 @@ import { entregarArchivo } from '../lib/descargar'
 import { toNumber } from '../lib/text'
 import { prefGuardar, prefLeer } from '../lib/storage'
 import { BotonMiExcel } from '../components/BotonMiExcel'
+import { AccionesDetalle, BarraExtras, Destacados, useFavoritos } from './DescuentosExtras'
 import { useDatos, useHoy } from '../state'
 
 const LETRAS = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
@@ -84,6 +85,9 @@ export default function Descuentos() {
         </div>
       )}
       {ediciones.ediciones.length > 0 && <PanelEdiciones base={base} />}
+      <div className="px-4">
+        <BarraExtras items={items} base={base} />
+      </div>
       {vista === 'hoy' ? <Hoy items={items} hoy={hoy} onDetalle={setDetalle} /> : <Buscar items={items} onDetalle={setDetalle} />}
       <DetalleDescuento d={detalle} onClose={() => setDetalle(null)} onEditar={() => setEditandoId(detalleId)} />
       {editandoId !== null && (
@@ -135,7 +139,11 @@ function Hoy({ items, hoy, onDetalle }: { items: Descuento[]; hoy: Ymd; onDetall
   const [abrirFiltros, setAbrirFiltros] = useState(false)
   const fechas = offsets.map((o) => addDays(hoy, o))
   const varios = offsets.length > 1
-  const { aplican, revisar } = descuentosDeDias(items, fechas, { ...filtros, texto })
+  const fav = useFavoritos()
+  const [soloFavoritos, setSoloFavoritos] = useState(false)
+  const delDia = descuentosDeDias(items, fechas, { ...filtros, texto })
+  const aplican = soloFavoritos ? delDia.aplican.filter((x) => fav.es(x.d.comercio)) : delDia.aplican
+  const revisar = soloFavoritos ? delDia.revisar.filter((d) => fav.es(d.comercio)) : delDia.revisar
   const toggleDia = (o: number) => {
     const s = offsets.includes(o) ? offsets.filter((x) => x !== o) : [...offsets, o].sort((a, b) => a - b)
     // Siempre queda al menos un día elegido.
@@ -203,6 +211,11 @@ function Hoy({ items, hoy, onDetalle }: { items: Descuento[]; hoy: Ymd; onDetall
         <Chip active={offsets.length === 7} onClick={() => setOffsets([0, 1, 2, 3, 4, 5, 6])} className="min-h-10 px-3">
           Toda la semana
         </Chip>
+        {fav.cantidad > 0 && (
+          <Chip active={soloFavoritos} onClick={() => setSoloFavoritos(!soloFavoritos)} className="min-h-10 whitespace-nowrap px-3">
+            ⭐ Favoritos
+          </Chip>
+        )}
       </div>
       <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
         {varios ? (
@@ -260,6 +273,8 @@ function Hoy({ items, hoy, onDetalle }: { items: Descuento[]; hoy: Ymd; onDetall
           onToggle={toggleTipo}
         />
       )}
+
+      {!texto && !soloFavoritos && <Destacados aplican={delDia.aplican} onDetalle={onDetalle} />}
 
       <p className="mt-4 mb-2 text-sm font-semibold text-slate-600 dark:text-slate-300">
         {aplican.length === 1 ? '1 descuento' : `${aplican.length} descuentos`}
@@ -418,6 +433,7 @@ function listaDias(fs: Ymd[]): string {
 }
 
 function TarjetaDescuento({ d, dias, onClick }: { d: Descuento; dias?: string; onClick: () => void }) {
+  const fav = useFavoritos()
   return (
     <Card onClick={onClick} className="p-3">
       <div className="flex items-start gap-3">
@@ -425,6 +441,11 @@ function TarjetaDescuento({ d, dias, onClick }: { d: Descuento; dias?: string; o
         <div className="min-w-0 flex-1">
           <div className="text-base font-semibold leading-snug">
             {d.comercio}
+            {fav.es(d.comercio) && (
+              <span className="ml-1" aria-label="Favorito">
+                ⭐
+              </span>
+            )}
             {d.noVerificado && (
               <span className="ml-1 text-amber-600" title="Verificar en la ficha" aria-label="Verificar en la ficha">
                 ⚠︎
@@ -476,6 +497,7 @@ function DetalleDescuento({ d, onClose, onEditar }: { d: Descuento | null; onClo
     <Sheet open onClose={onClose} titulo={d.comercio}>
       <FotoGrande key={d.id} d={d} />
       {d.tarjeta && <Etiqueta className={colorTarjeta(d.tarjeta)}>{d.tarjeta}</Etiqueta>}
+      <AccionesDetalle d={d} />
       {d.noVerificado && (
         <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
           ⚠︎ Dato no verificado: revisa la ficha antes de usarlo.

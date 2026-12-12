@@ -62,15 +62,17 @@ export function aplicarEdiciones(items: Descuento[], c: CambiosDescuentos): Desc
   })
 }
 
-/** Guarda una edición: solo los campos que difieren del Excel. Reemplaza la anterior del mismo alcance. */
+/** Guarda una edición: solo los campos que difieren del Excel, combinada con la anterior del mismo alcance. */
 export function editar(c: CambiosDescuentos, original: Descuento, alcance: Edicion['alcance'], valores: Valores, ahora = new Date()): CambiosDescuentos {
   const clave = claveDe(alcance, original)
   const anterior = c.ediciones.find((e) => e.alcance === alcance && e.clave === clave)
   const resto = c.ediciones.filter((e) => e !== anterior)
+  // Se combina con la edición anterior del mismo alcance: corregir el tipo no borra la categoría ya corregida.
+  const combinados: Valores = { ...anterior?.valores, ...valores }
   const cambios: Valores = {}
   for (const k of CAMPOS_EDITABLES) {
-    if (!(k in valores)) continue
-    const v = valores[k]
+    if (!(k in combinados)) continue
+    const v = combinados[k]
     if (v !== original[k]) (cambios as Record<string, unknown>)[k] = v
   }
   if (!Object.keys(cambios).length) return { ediciones: resto }

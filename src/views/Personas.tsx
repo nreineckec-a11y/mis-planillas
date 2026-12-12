@@ -17,7 +17,8 @@ import { clp, clpSigno } from '../lib/format'
 import type { Direccion } from '../lib/model'
 import { norm, toNumber } from '../lib/text'
 import { BotonMiExcel } from '../components/BotonMiExcel'
-import { useDatos } from '../state'
+import { estadoCobro } from '../lib/cuentas/seguimiento'
+import { useDatos, useHoy } from '../state'
 
 const tono = (n: number): 'pos' | 'neg' | 'neutral' => (n > 0 ? 'pos' : n < 0 ? 'neg' : 'neutral')
 const CHIP_APP = 'bg-violet-100 text-violet-800 dark:bg-violet-900/60 dark:text-violet-200'
@@ -27,7 +28,9 @@ const BOTON_SEC = 'min-h-12 w-full rounded-xl border border-slate-300 font-semib
 const BOTON_PELIGRO = 'min-h-12 w-full rounded-xl border border-rose-300 font-semibold text-rose-700 dark:border-rose-800 dark:text-rose-400'
 
 export default function Personas() {
-  const { cuentas, cargando, cambios } = useDatos()
+  const { cuentas, cargando, cambios, extras } = useDatos()
+  const ahora = useHoy()
+  const [porCobrar, setPorCobrar] = useState(false)
   const [todas, setTodas] = useState(false)
   const [sel, setSel] = useState<string | null>(null)
   const [nuevo, setNuevo] = useState<{ persona: string } | CobroLocal | null>(null)
@@ -46,7 +49,13 @@ export default function Personas() {
     )
 
   const nuevas = new Set(cambios.personas.map(norm))
-  const lista = todas ? resumen.personas : resumen.personas.filter((p) => Math.round(p.netoPendiente) !== 0 || nuevas.has(norm(p.persona)))
+  const seguimiento = (persona: string, neto: number) => estadoCobro(extras.cobrosEnviados[norm(persona)], neto, extras.diasRecordarCobro, ahora)
+  const atrasados = resumen.personas.filter((p) => seguimiento(p.persona, p.netoPendiente)?.atrasado)
+  const lista = porCobrar
+    ? atrasados
+    : todas
+      ? resumen.personas
+      : resumen.personas.filter((p) => Math.round(p.netoPendiente) !== 0 || nuevas.has(norm(p.persona)))
   const persona = resumen.personas.find((p) => p.persona === sel) ?? null
 
   return (
@@ -75,9 +84,16 @@ export default function Personas() {
 
         <div className="mt-4 mb-2 flex items-center justify-between">
           <h2 className="text-sm font-semibold text-slate-600 dark:text-slate-300">{lista.length === 1 ? '1 persona' : `${lista.length} personas`}</h2>
-          <Chip active={todas} onClick={() => setTodas(!todas)} className="min-h-10 px-3">
-            Mostrar todas
-          </Chip>
+          <div className="flex gap-2">
+            {atrasados.length > 0 && (
+              <Chip active={porCobrar} onClick={() => setPorCobrar(!porCobrar)} className="min-h-10 whitespace-nowrap px-3">
+                ⏰ Por cobrar {atrasados.length}
+              </Chip>
+            )}
+            <Chip active={todas} onClick={() => setTodas(!todas)} className="min-h-10 px-3">
+              Mostrar todas
+            </Chip>
+          </div>
         </div>
         <div className="space-y-2">
           {lista.map((p) => (
@@ -89,6 +105,16 @@ export default function Personas() {
                     {p.pendientes.length === 1 ? '1 ítem pendiente' : `${p.pendientes.length} ítems pendientes`}
                   </div>
                   {nuevas.has(norm(p.persona)) && <Etiqueta className={cx('mt-1', CHIP_APP)}>Agregada en la app</Etiqueta>}
+                  {(() => {
+                    const s = seguimiento(p.persona, p.netoPendiente)
+                    if (!s) return null
+                    return (
+                      <div className={cx('mt-0.5 text-xs', s.atrasado ? 'font-semibold text-amber-700 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400')}>
+                        {s.atrasado ? '⏰ ' : '📨 '}
+                        {s.texto}
+                      </div>
+                    )
+                  })()}
                 </div>
                 <div
                   className={cx(
@@ -171,7 +197,10 @@ function DetallePersona({
   onNuevoCobro: () => void
   onEditar: (c: CobroLocal) => void
 }) {
-  const { cambios, actualizarCambios } = useDatos()
+  const { cambios, actualizarCambios, extras, actualizarExtras } = useDatos()
+  const registrarCobro = (persona: string, monto: number) =>
+    actualizarExtras((e) => ({ ...e, cobrosEnviados: { ...e.cobrosEnviados, [norm(persona)]: { cuando: new Date().toISOString(), monto } } }))
+  const enviado = extras.cobrosEnviados[norm(p.persona)]
   const [copiado, setCopiado] = useState<boolean | null>(null)
   const [sel, setSel] = useState<Set<string>>(new Set())
   const toggle = (k: string) => {
@@ -227,9 +256,25 @@ function DetallePersona({
           )
         )}
         {p.pendientes.some((i) => i.direccion) && (
-          <button type="button" onClick={async () => setCopiado(await copiar(textoCobro(p)))} className={BOTON}>
+          <button
+            type="button"
+            onClick={async () => {
+              const ok = await copiar(textoCobro(p))
+              setCopiado(ok)
+              if (ok) await registrarCobro(p.persona, p.netoPendiente)
+            }}
+            className={BOTON}
+          >
             {copiado === true ? '✓ Copiado, pégalo en WhatsApp' : copiado === false ? 'No se pudo copiar' : 'Copiar cobro'}
           </button>
+        )}
+        {p.netoPendiente > 0 && (
+          <p className="text-center text-xs text-slate-500 dark:text-slate-400">
+            {enviado ? `📨 Último cobro: ${new Date(enviado.cuando).toLocaleDateString('es-CL', { day: 'numeric', month: 'short' })} · ` : 'Al copiar el cobro se anota la fecha. · '}
+            <button type="button" className="underline" onClick={() => registrarCobro(p.persona, p.netoPendiente)}>
+              Marcar cobrado hoy
+            </button>
+          </p>
         )}
         <button type="button" className={BOTON_SEC} onClick={onNuevoCobro}>
           + Agregar cobro a {p.persona}

@@ -122,11 +122,34 @@ try {
     await page.getByRole('button', { name: 'Cerrar' }).last().click()
     if (!(await page.getByRole('group', { name: 'Categoría' }).getByRole('button', { name: /Cafés/ }).count())) errores.push('la categoría editada no aparece en los chips')
 
+    // Favorito y ahorro.
+    await page.getByText('Sushi Test').first().click()
+    await page.getByRole('button', { name: '☆ Favorito' }).click()
+    await page.getByRole('button', { name: '💰 Usé este descuento' }).click()
+    await page.getByPlaceholder('Ej: 60000').fill('60000')
+    await page.getByText('Calculado: $25.000 (llegó al tope)').waitFor()
+    await page.getByRole('button', { name: 'Guardar ahorro' }).click()
+    await page.getByRole('button', { name: 'Cerrar' }).last().click()
+    await page.getByText('⭐ Tus favoritos').waitFor()
+    await page.getByRole('button', { name: '💰 Ahorro $25.000' }).waitFor()
+    await shot('29-favoritos-destacados')
+    await page.getByRole('button', { name: '⭐ Favoritos' }).click()
+    if ((await page.getByText(/^\d+ descuentos?$/).innerText()) !== '1 descuento') errores.push('el filtro de favoritos no filtró')
+    await page.getByRole('button', { name: '⭐ Favoritos' }).click()
+
+    // Revisar categorías: corregir el tipo "Por confirmar" de Café Ñandú con un toque.
+    await page.getByRole('button', { name: /^🏷️ Revisar categorías/ }).click()
+    await shot('30-revisar-categorias')
+    await page.locator('[role=dialog]').getByRole('button', { name: /Cafetería/ }).first().click()
+    if (await page.locator('[role=dialog]').getByText('Café Ñandú').count()) errores.push('la corrección de categoría no sacó el problema de la lista')
+    await page.getByRole('button', { name: 'Cerrar' }).last().click()
+
     await page.getByRole('button', { name: /Personas/ }).click()
     await shot('07-personas')
     await page.getByText('Ana Ficticia').click()
     await page.getByRole('button', { name: 'Copiar cobro' }).click()
     await page.getByText('Copiado').waitFor()
+    if (!(await page.locator('[role=dialog]').getByText('📨 Último cobro').count())) errores.push('no se anotó el cobro enviado')
     const portapapeles = await page.evaluate(() => navigator.clipboard.readText())
     if (!portapapeles.startsWith('Hola Ana Ficticia')) errores.push(`portapapeles inesperado: ${portapapeles}`)
     await shot('08-detalle-persona')
@@ -156,6 +179,12 @@ try {
 
     await page.getByRole('button', { name: /Trabajo/ }).click()
     await shot('09-horas-extra')
+    // Conciliar con la liquidación.
+    await page.getByRole('button', { name: /Conciliar con la liquidación/ }).click()
+    await page.getByLabel('Pagado en Liq. junio').fill('45000')
+    await page.getByLabel('Pagado en Liq. junio').blur()
+    await page.getByText('-$5.000').waitFor()
+    await shot('31-conciliar')
     await page.getByRole('button', { name: '↓ Recientes primero' }).first().click()
     const meses = await page.locator('main section h2').allInnerTexts()
     if (meses.join(',') !== 'JUNIO,MAYO') errores.push(`orden de meses inesperado: ${meses}`)
@@ -282,6 +311,24 @@ try {
       await page.getByRole('button', { name: 'Listo' }).click()
       await page.getByRole('group', { name: 'Categoría' }).waitFor({ timeout: 5000 })
       if (await page.getByText('La app se actualizó.').count()) errores.push('el aviso no desapareció tras cargar el Excel')
+
+      // Copia de seguridad: crear, borrar los descuentos y restaurar.
+      await page.goto(`${ORIGEN}/#/ajustes`)
+      const [copia] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), page.getByRole('button', { name: '⬇︎ Crear copia' }).click()])
+      const rutaCopia = join(shots, copia.suggestedFilename())
+      await copia.saveAs(rutaCopia)
+      const respaldo = JSON.parse(readFileSync(rutaCopia, 'utf8'))
+      // Cada Excel va como archivo original o, si no hay copia del original, como datos ya leídos.
+      const tipos = [...respaldo.archivos.map((a) => a.tipo), ...respaldo.registros.map((r) => r.tipo)].sort().join(',')
+      if (respaldo.app !== 'mis-planillas-respaldo' || tipos !== 'cuentas,descuentos') errores.push(`la copia no trae los dos Excel: ${tipos}`)
+      await page.getByRole('button', { name: 'Borrar datos' }).first().click()
+      await page.getByRole('button', { name: 'Sí, borrar' }).click()
+      await page.locator('input[type=file][accept^=".json"]').setInputFiles(rutaCopia)
+      await page.getByRole('button', { name: 'Sí, restaurar' }).click()
+      await page.waitForLoadState('load')
+      await page.goto(`${ORIGEN}/#/descuentos`)
+      await page.getByText('⭐ Tus favoritos').waitFor({ timeout: 10000 })
+      await page.getByRole('button', { name: '💰 Ahorro $25.000' }).waitFor()
     }
     await ctx.close()
   }

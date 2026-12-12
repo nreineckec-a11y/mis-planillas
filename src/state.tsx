@@ -4,6 +4,8 @@ import { SCHEMA, type Registro, type RegistroCuentas, type RegistroDescuentos, t
 import * as storage from './lib/storage'
 import { reconciliar, SIN_CAMBIOS, type CambiosTrabajo } from './lib/cuentas/cambios'
 import { reconciliarEdiciones, SIN_EDICIONES, type CambiosDescuentos } from './lib/descuentos/ediciones'
+import { SIN_EXTRAS, type Extras } from './lib/extras'
+import { calcularNovedades } from './lib/descuentos/novedades'
 
 interface Estado {
   cargando: boolean
@@ -23,6 +25,9 @@ interface Estado {
   /** Ediciones de descuentos hechas en la app. */
   ediciones: CambiosDescuentos
   actualizarEdiciones: (fn: (c: CambiosDescuentos) => CambiosDescuentos) => Promise<void>
+  /** Favoritos, ahorro, seguimiento de cobros, liquidaciones, novedades. */
+  extras: Extras
+  actualizarExtras: (fn: (e: Extras) => Extras) => Promise<void>
 }
 
 const Ctx = createContext<Estado | null>(null)
@@ -39,6 +44,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
   // Copia sincrónica para encadenar actualizaciones sin perder ninguna.
   const cambiosRef = useRef<CambiosTrabajo>(SIN_CAMBIOS)
 
+  const [extras, setExtras] = useState<Extras>(SIN_EXTRAS)
+  const extrasRef = useRef<Extras>(SIN_EXTRAS)
+  const fijarExtras = useCallback(async (e: Extras) => {
+    extrasRef.current = e
+    setExtras(e)
+    await storage.guardarExtras(e)
+  }, [])
   const [ediciones, setEdiciones] = useState<CambiosDescuentos>(SIN_EDICIONES)
   const edicionesRef = useRef<CambiosDescuentos>(SIN_EDICIONES)
   const fijarEdiciones = useCallback(async (c: CambiosDescuentos) => {
@@ -53,9 +65,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
     await storage.guardarCambios(c)
   }, [])
 
+  // Copia sincrónica del registro de descuentos vigente (para calcular novedades al importar).
+  const descuentosRef = useRef<RegistroDescuentos | undefined>(undefined)
   const aplicar = useCallback((r: Registro) => {
     if (r.tipo === 'cuentas') setCuentas(r)
-    else setDescuentos(r)
+    else {
+      descuentosRef.current = r
+      setDescuentos(r)
+    }
   }, [])
 
   useEffect(() => {
@@ -64,7 +81,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
       for (const tipo of ['cuentas', 'descuentos'] as const) {
         try {
           const r = await storage.leer(tipo)
-          if (!r) continue
+          if (!r) {
+            if (tipo === 'cuentas') setCuentas(undefined)
+            else setDescuentos(undefined)
+            continue
+          }
           if (!desactualizado(r)) {
             aplicar(r)
             continue
@@ -92,6 +113,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
         const e = await storage.leerEdiciones()
         edicionesRef.current = e
         setEdiciones(e)
+        const x = await storage.leerExtras()
+        extrasRef.current = x
+        setExtras(x)
       } catch {
         /* sin cambios guardados */
       }
@@ -108,6 +132,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
         const bytes = await file.arrayBuffer()
         const r = importarLibro(file.name, bytes)
         if (r.ok) {
+          // Novedades: solo si el set cambió (otro título o archivo), no al recargar el mismo.
+          const previo = descuentosRef.current
+          if (r.registro.tipo === 'descuentos' && previo && (previo.datos.titulo !== r.registro.datos.titulo || previo.archivo !== r.registro.archivo)) {
+            const nov = calcularNovedades(previo.datos, r.registro.datos)
+            await fijarExtras({ ...extrasRef.current, novedades: nov })
+            const n = nov.nuevos.length + nov.desaparecidos.length + nov.cambiados.length
+            if (n) r.notas = [...(r.notas ?? []), `Novedades respecto del Excel anterior: ${nov.nuevos.length} nuevos, ${nov.desaparecidos.length} ya no están, ${nov.cambiados.length} cambiaron.`]
+          }
           try {
             await storage.guardar(r.registro)
             await storage.guardarArchivo(r.registro.tipo, { archivo: file.name, fechaCarga: r.registro.fechaCarga, datos: bytes })
@@ -121,11 +153,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
           if (r.registro.tipo === 'cuentas') {
             const { cambios: c, notas } = reconciliar(r.registro.datos, cambiosRef.current)
             await fijarCambios(c)
-            if (notas.length) r.notas = notas
+            if (notas.length) r.notas = [...(r.notas ?? []), ...notas]
           } else {
             const { cambios: e, notas } = reconciliarEdiciones(r.registro.datos.items, edicionesRef.current)
             await fijarEdiciones(e)
-            if (notas.length) r.notas = notas
+            if (notas.length) r.notas = [...(r.notas ?? []), ...notas]
           }
         }
         resultados.push(r)
@@ -134,11 +166,12 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setUltima(resultados)
       setImportando(false)
     },
-    [aplicar, fijarCambios, fijarEdiciones],
+    [aplicar, fijarCambios, fijarEdiciones, fijarExtras],
   )
 
   const actualizarCambios = useCallback((fn: (c: CambiosTrabajo) => CambiosTrabajo) => fijarCambios(fn(cambiosRef.current)), [fijarCambios])
   const actualizarEdiciones = useCallback((fn: (c: CambiosDescuentos) => CambiosDescuentos) => fijarEdiciones(fn(edicionesRef.current)), [fijarEdiciones])
+  const actualizarExtras = useCallback((fn: (e: Extras) => Extras) => fijarExtras(fn(extrasRef.current)), [fijarExtras])
 
   const borrar = useCallback(async (tipo: Tipo) => {
     await storage.borrar(tipo)
@@ -163,8 +196,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
       actualizarCambios,
       ediciones,
       actualizarEdiciones,
+      extras,
+      actualizarExtras,
     }),
-    [cargando, cuentas, descuentos, obsoletos, persistido, ultimaImportacion, importando, importar, borrar, cambios, actualizarCambios, ediciones, actualizarEdiciones],
+    [cargando, cuentas, descuentos, obsoletos, persistido, ultimaImportacion, importando, importar, borrar, cambios, actualizarCambios, ediciones, actualizarEdiciones, extras, actualizarExtras],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

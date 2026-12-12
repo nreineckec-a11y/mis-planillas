@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Card, Chip, Etiqueta, Header, Segmented, Sheet, Vacio, copiar, cx } from '../components/ui'
+import { Card, Chip, Colapsable, Etiqueta, Header, Segmented, Sheet, Vacio, copiar, cx } from '../components/ui'
 import {
   agruparPorMes,
   calcularComp,
@@ -308,6 +308,8 @@ function HorasExtra({ hoja: hojaExcel }: { hoja: HojaHorasExtra }) {
         {totales.Total.sinMonto > 0 && ` · ${totales.Total.sinMonto} sin monto (revisa advertencias en Ajustes)`}
       </p>
 
+      <Conciliacion hoja={hoja} />
+
       <button type="button" className={cx(BOTON, 'mt-3')} onClick={() => setEditando('nuevo')}>
         + Agregar turno
       </button>
@@ -366,6 +368,73 @@ function HorasExtra({ hoja: hojaExcel }: { hoja: HojaHorasExtra }) {
       )}
       {estadoDe && <SheetEstado hoja={hoja} f={estadoDe} onClose={() => setEstadoDe(null)} />}
       {editando && <FormTurnoHE hoja={hoja} turno={editando === 'nuevo' ? null : editando} onClose={() => setEditando(null)} />}
+    </div>
+  )
+}
+
+/** Turnos pagados agrupados por liquidación: estimado vs. lo que realmente se pagó. */
+function Conciliacion({ hoja }: { hoja: HojaHEVista }) {
+  const { extras, actualizarExtras } = useDatos()
+  const grupos = new Map<string, { estimado: number; turnos: number }>()
+  for (const f of hoja.filas) {
+    if (f.estado !== 'Pagado') continue
+    const liq = f.liquidacion.trim() || 'Sin liquidación anotada'
+    const g = grupos.get(liq) ?? { estimado: 0, turnos: 0 }
+    g.estimado += montoHE(hoja, f) ?? 0
+    g.turnos++
+    grupos.set(liq, g)
+  }
+  if (!grupos.size) return null
+  const clave = (liq: string) => `${hoja.anio ?? ''}|${liq}`
+  const guardar = (liq: string, txt: string) => {
+    const n = txt.trim() ? toNumber(txt.trim()) : null
+    return actualizarExtras((e) => {
+      const p = { ...e.pagosLiquidacion }
+      if (n === null) delete p[clave(liq)]
+      else p[clave(liq)] = Math.round(n)
+      return { ...e, pagosLiquidacion: p }
+    })
+  }
+  const filas = [...grupos].sort((a, b) => a[0].localeCompare(b[0], 'es'))
+  const conDif = filas.filter(([liq, g]) => extras.pagosLiquidacion[clave(liq)] !== undefined && Math.round(extras.pagosLiquidacion[clave(liq)] - g.estimado) !== 0).length
+  return (
+    <div className="mt-3 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
+      <Colapsable titulo={`🧾 Conciliar con la liquidación${conDif ? ` · ${conDif} con diferencia` : ''}`}>
+        <p className="text-xs text-slate-500 dark:text-slate-400">Anota lo que realmente te pagaron en cada liquidación (bruto) para compararlo con lo estimado.</p>
+        <ul className="mt-2 divide-y divide-slate-100 dark:divide-slate-800">
+          {filas.map(([liq, g]) => {
+            const real = extras.pagosLiquidacion[clave(liq)]
+            const dif = real !== undefined ? real - g.estimado : null
+            return (
+              <li key={liq} className="py-2">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="font-medium">{liq}</span>
+                  <span className="text-xs text-slate-500">
+                    {g.turnos} turno(s) · estimado {clp(g.estimado)}
+                  </span>
+                </div>
+                {liq !== 'Sin liquidación anotada' && (
+                  <div className="mt-1 flex items-center gap-2">
+                    <input
+                      aria-label={`Pagado en ${liq}`}
+                      inputMode="numeric"
+                      className="min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-base dark:border-slate-700 dark:bg-slate-950"
+                      defaultValue={real !== undefined ? String(real) : ''}
+                      placeholder="Pagado real"
+                      onBlur={(e) => guardar(liq, e.target.value)}
+                    />
+                    {dif !== null && (
+                      <span className={cx('shrink-0 text-sm font-semibold tabular-nums', Math.round(dif) === 0 ? 'text-emerald-600' : dif < 0 ? 'text-rose-600' : 'text-sky-600')}>
+                        {Math.round(dif) === 0 ? '✓ cuadra' : `${dif > 0 ? '+' : ''}${clp(dif)}`}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      </Colapsable>
     </div>
   )
 }

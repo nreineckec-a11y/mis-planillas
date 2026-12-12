@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { BotonCargar, Card, Colapsable, Header, Segmented } from '../components/ui'
+import { useRef, useState } from 'react'
+import { BotonCargar, Card, Chip, Colapsable, Header, Segmented } from '../components/ui'
 import { fechaHora } from '../lib/format'
 import { resumenAdvertencias } from '../lib/importar'
 import type { Advertencia, Registro, Tipo } from '../lib/model'
@@ -7,6 +7,8 @@ import { useMostrarFotos, useTema } from '../lib/prefs'
 import { entregarArchivo, type Entrega } from '../lib/descargar'
 import { exportarCuentas, exportarDescuentos, MIME_XLSX, nombreArchivo } from '../lib/exportar'
 import { BotonMiExcel } from '../components/BotonMiExcel'
+import { crearRespaldo, leerRespaldo, restaurarRespaldo, type Respaldo as RespaldoLeido } from '../lib/respaldo'
+import { toIsoDate, today } from '../lib/dates'
 import { useDatos } from '../state'
 
 const NOMBRE: Record<Tipo, string> = { cuentas: 'Cuentas por cobrar', descuentos: 'Descuentos' }
@@ -99,6 +101,9 @@ export default function Ajustes() {
         <Bloque tipo="cuentas" r={cuentas} obsoleto={obsoletos.includes('cuentas')} />
 
         <Exportar />
+
+        <Preferencias />
+        <Respaldo />
 
         <Card className="mt-3 text-sm">
           <h2 className="font-semibold">Apariencia</h2>
@@ -215,6 +220,109 @@ function Exportar() {
         En el teléfono se abre el menú de compartir (Guardar en Archivos, WhatsApp, correo); en el computador se descarga. Las fotos incrustadas no se
         exportan.
       </p>
+    </Card>
+  )
+}
+
+function Preferencias() {
+  const { descuentos, extras, actualizarExtras } = useDatos()
+  const sectores = [...new Set((descuentos?.datos.items ?? []).map((d) => d.sector).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'))
+  const alternar = (s: string) =>
+    actualizarExtras((e) => ({ ...e, misSectores: e.misSectores.includes(s) ? e.misSectores.filter((x) => x !== s) : [...e.misSectores, s] }))
+  return (
+    <Card className="mt-3 text-sm">
+      <h2 className="font-semibold">Preferencias</h2>
+      <h3 className="mt-2 font-medium">Mis sectores</h3>
+      <p className="text-xs text-slate-500 dark:text-slate-400">Para "Lo mejor en tus sectores" en Descuentos (restaurantes con descuento ese día).</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {sectores.map((s) => (
+          <Chip key={s} active={extras.misSectores.includes(s)} onClick={() => alternar(s)} className="min-h-10 px-3">
+            {s}
+          </Chip>
+        ))}
+        {sectores.length === 0 && <span className="text-xs text-slate-500">Carga el Excel de descuentos para elegir.</span>}
+      </div>
+      <h3 className="mt-4 font-medium">Recordar un cobro después de</h3>
+      <Segmented
+        value={String(extras.diasRecordarCobro)}
+        onChange={(v) => actualizarExtras((e) => ({ ...e, diasRecordarCobro: Number(v) }))}
+        options={['3', '7', '14', '30'].map((d) => ({ value: d, label: `${d} días` }))}
+      />
+      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">En Personas se destacan con ⏰ los cobros enviados hace más tiempo que siguen sin pagar.</p>
+    </Card>
+  )
+}
+
+function Respaldo() {
+  const [mensaje, setMensaje] = useState<string | null>(null)
+  const [pendiente, setPendiente] = useState<RespaldoLeido | null>(null)
+  const input = useRef<HTMLInputElement>(null)
+  const descargar = async () => {
+    setMensaje(null)
+    try {
+      const datos = await crearRespaldo()
+      const r = await entregarArchivo(`Mis_Planillas_respaldo_${toIsoDate(today())}.json`, datos, 'application/json')
+      setMensaje(r === 'cancelado' ? 'Cancelado.' : '✓ Copia lista. Guárdala en Archivos, iCloud o tu correo.')
+    } catch {
+      setMensaje('No se pudo crear la copia.')
+    }
+  }
+  return (
+    <Card className="mt-3 text-sm">
+      <h2 className="font-semibold">Copia de seguridad</h2>
+      <p className="mt-1 text-slate-600 dark:text-slate-300">
+        Todo lo que la app guarda vive solo en este teléfono. La copia reúne tus Excel, los cambios hechos aquí, favoritos, ahorro, cobros enviados y
+        preferencias en un archivo, para recuperarlos si borras la app o pasarlos a otro teléfono.
+      </p>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <button type="button" onClick={descargar} className="min-h-12 rounded-xl bg-teal-700 font-semibold text-white dark:bg-teal-600">
+          ⬇︎ Crear copia
+        </button>
+        <button type="button" onClick={() => input.current?.click()} className="min-h-12 rounded-xl border border-slate-300 font-semibold dark:border-slate-700">
+          Restaurar copia
+        </button>
+      </div>
+      <input
+        ref={input}
+        type="file"
+        accept=".json,application/json"
+        className="hidden"
+        onChange={async (e) => {
+          const f = e.target.files?.[0]
+          e.target.value = ''
+          if (!f) return
+          try {
+            setPendiente(leerRespaldo(await f.arrayBuffer()))
+            setMensaje(null)
+          } catch (err) {
+            setMensaje(err instanceof Error ? err.message : 'No se pudo leer el archivo.')
+          }
+        }}
+      />
+      {pendiente && (
+        <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
+          <p>
+            Copia del {fechaHora(pendiente.creado)} con {pendiente.archivos.map((a) => a.archivo).join(' y ') || 'datos de la app'}. Reemplaza todo lo que hay
+            ahora en la app.
+          </p>
+          <div className="mt-2 flex gap-2">
+            <button type="button" className="min-h-11 flex-1 rounded-xl border border-slate-300 font-semibold dark:border-slate-700" onClick={() => setPendiente(null)}>
+              Cancelar
+            </button>
+            <button
+              type="button"
+              className="min-h-11 flex-1 rounded-xl bg-amber-600 font-semibold text-white"
+              onClick={async () => {
+                await restaurarRespaldo(pendiente)
+                window.location.reload()
+              }}
+            >
+              Sí, restaurar
+            </button>
+          </div>
+        </div>
+      )}
+      {mensaje && <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{mensaje}</p>}
     </Card>
   )
 }

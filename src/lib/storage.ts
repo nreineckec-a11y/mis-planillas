@@ -2,6 +2,7 @@
 import type { Registro, Tipo } from './model'
 import { SIN_CAMBIOS, type CambiosTrabajo } from './cuentas/cambios'
 import { SIN_EDICIONES, type CambiosDescuentos } from './descuentos/ediciones'
+import { SIN_EXTRAS, type Extras } from './extras'
 
 const DB = 'mis-planillas'
 const STORE = 'registros'
@@ -49,6 +50,14 @@ export const leerArchivo = (tipo: Tipo) => tx<ArchivoGuardado | undefined>('read
 // Cambios hechos en la app (turnos agregados, marcas de pago): sobreviven a cargar un Excel nuevo.
 const CLAVE_CAMBIOS = 'cambios-trabajo'
 export const guardarCambios = (c: CambiosTrabajo) => tx('readwrite', (s) => s.put(c, CLAVE_CAMBIOS))
+// Datos propios de la app (favoritos, ahorro, seguimiento de cobros…).
+const CLAVE_EXTRAS = 'extras'
+export const guardarExtras = (e: Extras) => tx('readwrite', (s) => s.put(e, CLAVE_EXTRAS))
+export async function leerExtras(): Promise<Extras> {
+  const e = await tx<Extras | undefined>('readonly', (s) => s.get(CLAVE_EXTRAS))
+  return { ...SIN_EXTRAS, ...e }
+}
+
 // Ediciones de descuentos hechas en la app.
 const CLAVE_EDICIONES = 'ediciones-descuentos'
 export const guardarEdiciones = (c: CambiosDescuentos) => tx('readwrite', (s) => s.put(c, CLAVE_EDICIONES))
