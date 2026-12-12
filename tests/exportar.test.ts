@@ -73,7 +73,7 @@ describe('exportar cuentas', () => {
 })
 
 describe('exportar descuentos', () => {
-  const re = importarLibro('export.xlsx', exportarDescuentos(descuentos, ahora), ahora)
+  const re = importarLibro('export.xlsx', exportarDescuentos(descuentos, undefined, ahora), ahora)
   it('se vuelve a cargar igual (salvo fotos incrustadas)', () => {
     expect(re.ok).toBe(true)
     if (!re.ok || re.registro.tipo !== 'descuentos') return

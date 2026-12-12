@@ -5,10 +5,12 @@ import { combinarComp, combinarHE, type CambiosTrabajo } from './cuentas/cambios
 import { combinarPersonal } from './cuentas/cambiosPersonal'
 import { DIAS, MESES, toDayNumber, toIsoDate, today, weekday, type Ymd } from './dates'
 import type { DiaDcto, RegistroCuentas, RegistroDescuentos } from './model'
+import { aplicarEdiciones, NOMBRE_CAMPO, SIN_EDICIONES, type CambiosDescuentos, type CampoEditable } from './descuentos/ediciones'
 import { escribirLibro, type CeldaW, type HojaW } from './xlsx/writer'
 
 const ENC = { negrita: true, relleno: 'E2E8F0' } as const
 const AMARILLO = 'FFF2CC'
+const CELESTE = 'DDEBF7'
 const h = (v: string): CeldaW => ({ v, e: ENC })
 const clp = (v: number | null | undefined): CeldaW => ({ v: v ?? null, e: { formato: 'clp' } })
 const num = (v: number | null | undefined): CeldaW => ({ v: v ?? null, e: { formato: 'num' } })
@@ -155,8 +157,10 @@ export function hojasCuentas(r: RegistroCuentas, cambios: CambiosTrabajo, ahora 
 
 const TEXTO_DIA = (d: DiaDcto) => (typeof d === 'number' ? DIAS[d] : d === 'todos' ? 'Todos los días' : 'Fechas específicas')
 
-export function hojasDescuentos(r: RegistroDescuentos, ahora = new Date()): HojaW[] {
-  const { titulo, items } = r.datos
+export function hojasDescuentos(r: RegistroDescuentos, ediciones: CambiosDescuentos = SIN_EDICIONES, ahora = new Date()): HojaW[] {
+  const { titulo } = r.datos
+  const items = aplicarEdiciones(r.datos.items, ediciones)
+  const editadas = items.filter((d) => d.editados?.length).length
   const porTarjeta = new Map<string, number>()
   items.forEach((d) => porTarjeta.set(d.tarjeta, (porTarjeta.get(d.tarjeta) ?? 0) + 1))
   const resumen: HojaW = {
@@ -166,6 +170,7 @@ export function hojasDescuentos(r: RegistroDescuentos, ahora = new Date()): Hoja
       // A1: título del set (la app lee de aquí el mes al volver a cargarlo).
       [negrita(titulo ?? 'Descuentos')],
       [`Exportado el ${toIsoDate(today(ahora))} desde la app. Archivo de origen: ${r.archivo}. Las fotos incrustadas no se incluyen; los enlaces de foto sí.`],
+      [editadas ? `${editadas} filas con ediciones hechas en la app: celdas en celeste y columna «Editado en la app».` : 'Sin ediciones hechas en la app.'],
       [],
       [h('Tarjeta'), h('Filas')],
       ...[...porTarjeta].sort((a, b) => b[1] - a[1]).map(([t, n]) => [t, n]),
@@ -175,37 +180,41 @@ export function hojasDescuentos(r: RegistroDescuentos, ahora = new Date()): Hoja
   const encabezados = [
     'Día', 'Fecha específica', '% dcto.', 'Monto fijo', 'Tope ($)', 'Tipo de tope', 'Tarjeta', 'Comercio', 'Categoría', 'Tipo / subcategoría',
     'Comuna / región', 'Sector', 'Zona (RM/online o Regiones)', 'Canal', 'Tarjetas que aplican', 'Vigencia', 'Condiciones', 'Verificación',
-    'Fuente (link a la ficha)', 'Foto',
+    'Fuente (link a la ficha)', 'Foto', 'Editado en la app',
   ]
   const porDia: HojaW = {
     nombre: 'Por día',
     encabezado: 1,
-    anchos: [14, 16, 8, 11, 11, 18, 26, 28, 24, 22, 22, 18, 14, 16, 26, 18, 40, 22, 40, 40],
+    anchos: [14, 16, 8, 11, 11, 18, 26, 28, 24, 22, 22, 18, 14, 16, 26, 18, 40, 22, 40, 40, 30],
     filas: [
       encabezados.map(h),
       ...items.map((d) => {
         const marca = d.noVerificado ? { relleno: AMARILLO } : undefined
+        const ed = new Set(d.editados ?? [])
+        // Celdas editadas en la app en celeste (el amarillo de "no verificado" tiene prioridad).
+        const c = (campo: string, v: CeldaW['v'], e?: CeldaW['e']): CeldaW => ({ v, e: ed.has(campo) && !e?.relleno ? { ...e, relleno: CELESTE } : e })
         return [
           TEXTO_DIA(d.dia),
           d.fechaEspecifica,
-          { v: d.pct, e: { formato: 'pct' as const } },
-          clp(d.montoFijo),
-          clp(d.tope),
-          d.tipoTope,
+          c('pct', d.pct, { formato: 'pct' }),
+          c('montoFijo', d.montoFijo, { formato: 'clp' }),
+          c('tope', d.tope, { formato: 'clp' }),
+          c('tipoTope', d.tipoTope),
           d.tarjeta,
-          { v: d.comercio, e: marca },
-          d.categoria,
-          d.tipo,
-          d.comuna,
-          d.sector,
-          d.zona,
-          d.canal,
+          c('comercio', d.comercio, marca),
+          c('categoria', d.categoria),
+          c('tipo', d.tipo),
+          c('comuna', d.comuna),
+          c('sector', d.sector),
+          c('zona', d.zona),
+          c('canal', d.canal),
           d.tarjetasAplican,
-          d.vigencia,
-          d.condiciones,
-          { v: d.verificacion, e: marca },
+          c('vigencia', d.vigencia),
+          c('condiciones', d.condiciones),
+          c('verificacion', d.verificacion, marca),
           d.fuente ?? '',
           d.foto && !d.foto.startsWith('img:') && !d.foto.startsWith('data:') ? d.foto : '',
+          (d.editados ?? []).map((k) => NOMBRE_CAMPO[k as CampoEditable] ?? k).join(', '),
         ]
       }),
     ],
@@ -218,4 +227,4 @@ export function nombreArchivo(base: string, ahora = new Date()): string {
 }
 
 export const exportarCuentas = (r: RegistroCuentas, c: CambiosTrabajo, ahora?: Date) => escribirLibro(hojasCuentas(r, c, ahora))
-export const exportarDescuentos = (r: RegistroDescuentos, ahora?: Date) => escribirLibro(hojasDescuentos(r, ahora))
+export const exportarDescuentos = (r: RegistroDescuentos, ediciones?: CambiosDescuentos, ahora?: Date) => escribirLibro(hojasDescuentos(r, ediciones, ahora))

@@ -3,6 +3,7 @@ import { desactualizado, importarLibro, normalizarRegistro, type ResultadoImport
 import { SCHEMA, type Registro, type RegistroCuentas, type RegistroDescuentos, type Tipo } from './lib/model'
 import * as storage from './lib/storage'
 import { reconciliar, SIN_CAMBIOS, type CambiosTrabajo } from './lib/cuentas/cambios'
+import { reconciliarEdiciones, SIN_EDICIONES, type CambiosDescuentos } from './lib/descuentos/ediciones'
 
 interface Estado {
   cargando: boolean
@@ -19,6 +20,9 @@ interface Estado {
   /** Turnos agregados y marcas de pago hechas en la app. */
   cambios: CambiosTrabajo
   actualizarCambios: (fn: (c: CambiosTrabajo) => CambiosTrabajo) => Promise<void>
+  /** Ediciones de descuentos hechas en la app. */
+  ediciones: CambiosDescuentos
+  actualizarEdiciones: (fn: (c: CambiosDescuentos) => CambiosDescuentos) => Promise<void>
 }
 
 const Ctx = createContext<Estado | null>(null)
@@ -34,6 +38,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [cambios, setCambios] = useState<CambiosTrabajo>(SIN_CAMBIOS)
   // Copia sincrónica para encadenar actualizaciones sin perder ninguna.
   const cambiosRef = useRef<CambiosTrabajo>(SIN_CAMBIOS)
+
+  const [ediciones, setEdiciones] = useState<CambiosDescuentos>(SIN_EDICIONES)
+  const edicionesRef = useRef<CambiosDescuentos>(SIN_EDICIONES)
+  const fijarEdiciones = useCallback(async (c: CambiosDescuentos) => {
+    edicionesRef.current = c
+    setEdiciones(c)
+    await storage.guardarEdiciones(c)
+  }, [])
 
   const fijarCambios = useCallback(async (c: CambiosTrabajo) => {
     cambiosRef.current = c
@@ -77,6 +89,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
         const c = await storage.leerCambios()
         cambiosRef.current = c
         setCambios(c)
+        const e = await storage.leerEdiciones()
+        edicionesRef.current = e
+        setEdiciones(e)
       } catch {
         /* sin cambios guardados */
       }
@@ -107,6 +122,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
             const { cambios: c, notas } = reconciliar(r.registro.datos, cambiosRef.current)
             await fijarCambios(c)
             if (notas.length) r.notas = notas
+          } else {
+            const { cambios: e, notas } = reconciliarEdiciones(r.registro.datos.items, edicionesRef.current)
+            await fijarEdiciones(e)
+            if (notas.length) r.notas = notas
           }
         }
         resultados.push(r)
@@ -115,10 +134,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
       setUltima(resultados)
       setImportando(false)
     },
-    [aplicar, fijarCambios],
+    [aplicar, fijarCambios, fijarEdiciones],
   )
 
   const actualizarCambios = useCallback((fn: (c: CambiosTrabajo) => CambiosTrabajo) => fijarCambios(fn(cambiosRef.current)), [fijarCambios])
+  const actualizarEdiciones = useCallback((fn: (c: CambiosDescuentos) => CambiosDescuentos) => fijarEdiciones(fn(edicionesRef.current)), [fijarEdiciones])
 
   const borrar = useCallback(async (tipo: Tipo) => {
     await storage.borrar(tipo)
@@ -141,8 +161,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
       cerrarImportacion: () => setUltima(null),
       cambios,
       actualizarCambios,
+      ediciones,
+      actualizarEdiciones,
     }),
-    [cargando, cuentas, descuentos, obsoletos, persistido, ultimaImportacion, importando, importar, borrar, cambios, actualizarCambios],
+    [cargando, cuentas, descuentos, obsoletos, persistido, ultimaImportacion, importando, importar, borrar, cambios, actualizarCambios, ediciones, actualizarEdiciones],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

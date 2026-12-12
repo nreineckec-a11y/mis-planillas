@@ -144,7 +144,7 @@ export default function Ajustes() {
 }
 
 function Exportar() {
-  const { cuentas, descuentos, cambios } = useDatos()
+  const { cuentas, descuentos, cambios, ediciones } = useDatos()
   const [estado, setEstado] = useState<{ cual: string; r: Entrega | 'error' } | null>(null)
   const [ocupado, setOcupado] = useState<string | null>(null)
   const exportar = async (cual: string, base: string, generar: () => Uint8Array) => {
@@ -194,7 +194,7 @@ function Exportar() {
             type="button"
             className={boton}
             disabled={!descuentos || ocupado !== null}
-            onClick={() => descuentos && exportar('descuentos', 'Descuentos', () => exportarDescuentos(descuentos))}
+            onClick={() => descuentos && exportar('descuentos', 'Descuentos', () => exportarDescuentos(descuentos, ediciones))}
           >
             {ocupado === 'descuentos' ? 'Generando…' : '⬇︎ Descuentos'}
           </button>

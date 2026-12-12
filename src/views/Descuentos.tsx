@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Card, Chip, Colapsable, Etiqueta, Header, Segmented, Sheet, Vacio, colorTarjeta, cx } from '../components/ui'
 import { addDays, DIAS, MESES, today, weekday, type Ymd } from '../lib/dates'
 import { clp, pct } from '../lib/format'
@@ -7,6 +7,10 @@ import { comerciosQueCalzan, descuentosDeDias, resolverFotos, tablaComercio, val
 import { norm } from '../lib/text'
 import { conEmoji, conEmojiCategoria, emojiCategoria, emojiTipo } from '../lib/descuentos/emoji'
 import { useMostrarFotos } from '../lib/prefs'
+import { aplicarEdiciones, editar, ediciones as edicionesDe, filasAfectadas, NOMBRE_CAMPO, quitarEdiciones, type CampoEditable, type Edicion, type Valores } from '../lib/descuentos/ediciones'
+import { exportarDescuentos, MIME_XLSX, nombreArchivo } from '../lib/exportar'
+import { entregarArchivo } from '../lib/descargar'
+import { toNumber } from '../lib/text'
 import { prefGuardar, prefLeer } from '../lib/storage'
 import { useDatos, useHoy } from '../state'
 
@@ -36,13 +40,18 @@ function textoTope(d: Descuento): string {
 }
 
 export default function Descuentos() {
-  const { descuentos, cargando } = useDatos()
+  const { descuentos, cargando, ediciones } = useDatos()
   const [vista, setVista] = useState<'hoy' | 'buscar'>('hoy')
-  const [detalle, setDetalle] = useState<Descuento | null>(null)
+  const [detalleId, setDetalleId] = useState<number | null>(null)
+  const [editandoId, setEditandoId] = useState<number | null>(null)
   const ahora = useHoy()
   const hoy = today(ahora)
   // Las fotos incrustadas se guardan una vez; aquí cada descuento recibe su data URL.
-  const items = useMemo(() => (descuentos ? resolverFotos(descuentos.datos) : []), [descuentos])
+  const base = useMemo(() => (descuentos ? resolverFotos(descuentos.datos) : []), [descuentos])
+  // Ediciones hechas en la app, aplicadas sobre los datos del Excel.
+  const items = useMemo(() => aplicarEdiciones(base, ediciones), [base, ediciones])
+  const detalle = items.find((d) => d.id === detalleId) ?? null
+  const setDetalle = (d: Descuento | null) => setDetalleId(d?.id ?? null)
 
   if (cargando) return null
   if (!descuentos)
@@ -73,8 +82,18 @@ export default function Descuentos() {
           Estos descuentos son de <b>{MESES[periodo.m - 1]} {periodo.y}</b>; carga el Excel nuevo.
         </div>
       )}
+      {ediciones.ediciones.length > 0 && <PanelEdiciones base={base} />}
       {vista === 'hoy' ? <Hoy items={items} hoy={hoy} onDetalle={setDetalle} /> : <Buscar items={items} onDetalle={setDetalle} />}
-      <DetalleDescuento d={detalle} onClose={() => setDetalle(null)} />
+      <DetalleDescuento d={detalle} onClose={() => setDetalle(null)} onEditar={() => setEditandoId(detalleId)} />
+      {editandoId !== null && (
+        <FormEditar
+          key={editandoId}
+          original={base.find((d) => d.id === editandoId)!}
+          actual={items.find((d) => d.id === editandoId)!}
+          base={base}
+          onClose={() => setEditandoId(null)}
+        />
+      )}
     </>
   )
 }
@@ -423,6 +442,7 @@ function TarjetaDescuento({ d, dias, onClick }: { d: Descuento; dias?: string; o
           <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{textoTope(d)}</div>
           {d.dia === 'especificas' && d.fechaEspecifica && <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">📅 {d.fechaEspecifica}</div>}
           {dias && <div className="mt-1 text-xs font-semibold text-teal-700 dark:text-teal-400">📆 {dias}</div>}
+          {d.editados?.length ? <div className="mt-1 text-xs text-violet-700 dark:text-violet-300">✏️ editado en la app</div> : null}
         </div>
         <div className="shrink-0 text-right">
           <div className="text-2xl font-bold tabular-nums text-teal-700 dark:text-teal-400">{valorDescuento(d)}</div>
@@ -433,7 +453,7 @@ function TarjetaDescuento({ d, dias, onClick }: { d: Descuento; dias?: string; o
   )
 }
 
-function DetalleDescuento({ d, onClose }: { d: Descuento | null; onClose: () => void }) {
+function DetalleDescuento({ d, onClose, onEditar }: { d: Descuento | null; onClose: () => void; onEditar: () => void }) {
   if (!d) return null
   const dia = typeof d.dia === 'number' ? DIAS[d.dia] : d.dia === 'todos' ? 'Todos los días' : `Fechas específicas: ${d.fechaEspecifica || '—'}`
   const filas: [string, string][] = [
@@ -460,6 +480,11 @@ function DetalleDescuento({ d, onClose }: { d: Descuento | null; onClose: () => 
           ⚠︎ Dato no verificado: revisa la ficha antes de usarlo.
         </div>
       )}
+      {d.editados?.length ? (
+        <p className="mt-3 text-xs text-violet-700 dark:text-violet-300">
+          ✏️ Editado en la app: {d.editados.map((k) => NOMBRE_CAMPO[k as CampoEditable] ?? k).join(', ')}
+        </p>
+      ) : null}
       <dl className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
         {filas
           .filter(([, v]) => v)
@@ -477,6 +502,9 @@ function DetalleDescuento({ d, onClose }: { d: Descuento | null; onClose: () => 
       ) : (
         <p className="mt-4 text-center text-sm text-slate-500">Sin enlace a la ficha.</p>
       )}
+      <button type="button" onClick={onEditar} className="mt-2 min-h-12 w-full rounded-xl border border-slate-300 font-semibold dark:border-slate-700">
+        ✏️ Editar datos
+      </button>
     </Sheet>
   )
 }
@@ -584,5 +612,274 @@ function Buscar({ items, onDetalle }: { items: Descuento[]; onDetalle: (d: Descu
         </div>
       )}
     </div>
+  )
+}
+
+// ---------- Editar descuentos ----------
+
+const INPUT = 'min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-base dark:border-slate-700 dark:bg-slate-950'
+const unicos = (xs: string[]) => [...new Set(xs.filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es'))
+const pctTexto = (f: number | null) => (f === null ? '' : String(Math.round(f * 1000) / 10).replace('.', ','))
+const numTexto = (n: number | null) => (n === null ? '' : String(n))
+
+function Campo({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="block">
+      <span className="text-sm font-medium">{label}</span>
+      <div className="mt-1">{children}</div>
+    </label>
+  )
+}
+
+function FormEditar({ original, actual, base, onClose }: { original: Descuento; actual: Descuento; base: Descuento[]; onClose: () => void }) {
+  const { ediciones, actualizarEdiciones } = useDatos()
+  const yaEditado = edicionesDe(ediciones, original)
+  const [alcance, setAlcance] = useState<Edicion['alcance']>(yaEditado.some((e) => e.alcance === 'comercio') && !yaEditado.some((e) => e.alcance === 'descuento') ? 'comercio' : 'descuento')
+  const [t, setT] = useState({
+    comercio: actual.comercio,
+    categoria: actual.categoria,
+    tipo: actual.tipo,
+    comuna: actual.comuna,
+    sector: actual.sector,
+    zona: actual.zona,
+    canal: actual.canal,
+    tipoTope: actual.tipoTope,
+    condiciones: actual.condiciones,
+    vigencia: actual.vigencia,
+    verificacion: actual.verificacion,
+    pct: pctTexto(actual.pct),
+    montoFijo: numTexto(actual.montoFijo),
+    tope: numTexto(actual.tope),
+  })
+  const [noVerificado, setNoVerificado] = useState(actual.noVerificado)
+  const set = (k: keyof typeof t) => (e: { target: { value: string } }) => setT({ ...t, [k]: e.target.value })
+  const listas = useMemo(
+    () => ({
+      categoria: unicos(base.map((d) => d.categoria)),
+      tipo: unicos(base.map((d) => d.tipo)),
+      sector: unicos(base.map((d) => d.sector)),
+      zona: unicos(base.map((d) => d.zona)),
+      canal: unicos(base.map((d) => d.canal)),
+      tipoTope: unicos(base.map((d) => d.tipoTope)),
+    }),
+    [base],
+  )
+  const num = (s: string) => (s.trim() ? toNumber(s.trim()) : null)
+  const pct = num(t.pct)
+  const errores = [t.pct.trim() && pct === null && '% dcto.', t.montoFijo.trim() && num(t.montoFijo) === null && 'Monto fijo', t.tope.trim() && num(t.tope) === null && 'Tope'].filter(Boolean)
+  const nDesc = filasAfectadas(base, 'descuento', original)
+  const nCom = filasAfectadas(base, 'comercio', original)
+
+  const guardar = async () => {
+    if (errores.length) return
+    const valores: Valores = {
+      comercio: t.comercio.trim() || original.comercio,
+      categoria: t.categoria.trim(),
+      tipo: t.tipo.trim(),
+      comuna: t.comuna.trim(),
+      sector: t.sector.trim(),
+      zona: t.zona.trim(),
+      canal: t.canal.trim(),
+      tipoTope: t.tipoTope.trim(),
+      condiciones: t.condiciones.trim(),
+      vigencia: t.vigencia.trim(),
+      verificacion: t.verificacion.trim(),
+      pct: pct === null ? null : pct > 1 ? pct / 100 : pct,
+      montoFijo: num(t.montoFijo),
+      tope: num(t.tope),
+      noVerificado,
+    }
+    // Con alcance "comercio" solo se guardan los campos que cambiaron respecto de lo que se ve.
+    if (alcance === 'comercio') for (const k of Object.keys(valores) as CampoEditable[]) if (valores[k] === actual[k]) delete valores[k]
+    await actualizarEdiciones((c) => editar(c, original, alcance, valores))
+    onClose()
+  }
+
+  const lista = (k: keyof typeof listas) => (
+    <datalist id={`lista-${k}`}>
+      {listas[k].map((v) => (
+        <option key={v} value={v} />
+      ))}
+    </datalist>
+  )
+
+  return (
+    <Sheet open onClose={onClose} titulo={`Editar ${original.comercio}`}>
+      <div className="space-y-4 pb-2">
+        <div>
+          <span className="text-sm font-medium">Aplicar a</span>
+          <Segmented
+            value={alcance}
+            onChange={setAlcance}
+            options={[
+              { value: 'descuento', label: `Este descuento (${nDesc})` },
+              { value: 'comercio', label: `Todo ${original.comercio} (${nCom})` },
+            ]}
+          />
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            {alcance === 'comercio'
+              ? 'Todos los descuentos de este comercio, con cualquier tarjeta. Útil para categoría, tipo, comuna o sector; se mantiene en los Excel de los meses siguientes.'
+              : `Solo este beneficio de ${original.tarjeta} (todas sus filas por día).`}
+          </p>
+        </div>
+        <Campo label="Categoría">
+          <input className={INPUT} list="lista-categoria" value={t.categoria} onChange={set('categoria')} />
+          {lista('categoria')}
+        </Campo>
+        <Campo label="Tipo / subcategoría">
+          <input className={INPUT} list="lista-tipo" value={t.tipo} onChange={set('tipo')} />
+          {lista('tipo')}
+        </Campo>
+        <Campo label="Comercio">
+          <input className={INPUT} value={t.comercio} onChange={set('comercio')} />
+        </Campo>
+        <div className="grid grid-cols-3 gap-2">
+          <Campo label="% dcto.">
+            <input className={INPUT} inputMode="decimal" value={t.pct} onChange={set('pct')} placeholder="40" />
+          </Campo>
+          <Campo label="Monto fijo">
+            <input className={INPUT} inputMode="numeric" value={t.montoFijo} onChange={set('montoFijo')} />
+          </Campo>
+          <Campo label="Tope ($)">
+            <input className={INPUT} inputMode="numeric" value={t.tope} onChange={set('tope')} />
+          </Campo>
+        </div>
+        <Campo label="Tipo de tope">
+          <input className={INPUT} list="lista-tipoTope" value={t.tipoTope} onChange={set('tipoTope')} />
+          {lista('tipoTope')}
+        </Campo>
+        <Campo label="Comuna / región">
+          <input className={INPUT} value={t.comuna} onChange={set('comuna')} />
+        </Campo>
+        <div className="grid grid-cols-2 gap-2">
+          <Campo label="Sector">
+            <input className={INPUT} list="lista-sector" value={t.sector} onChange={set('sector')} />
+            {lista('sector')}
+          </Campo>
+          <Campo label="Zona">
+            <input className={INPUT} list="lista-zona" value={t.zona} onChange={set('zona')} />
+            {lista('zona')}
+          </Campo>
+        </div>
+        <Campo label="Canal">
+          <input className={INPUT} list="lista-canal" value={t.canal} onChange={set('canal')} />
+          {lista('canal')}
+        </Campo>
+        <Campo label="Condiciones">
+          <textarea className={cx(INPUT, 'min-h-20 py-2')} value={t.condiciones} onChange={set('condiciones')} />
+        </Campo>
+        <Campo label="Vigencia">
+          <input className={INPUT} value={t.vigencia} onChange={set('vigencia')} />
+        </Campo>
+        <Campo label="Verificación">
+          <input className={INPUT} value={t.verificacion} onChange={set('verificacion')} />
+        </Campo>
+        <label className="flex min-h-11 items-center justify-between gap-3">
+          <span className="text-sm font-medium">⚠︎ Marcar como no verificado</span>
+          <input type="checkbox" className="h-6 w-6 accent-teal-700" checked={noVerificado} onChange={(e) => setNoVerificado(e.target.checked)} />
+        </label>
+        {errores.length > 0 && <p className="text-xs text-rose-600">Revisa: {errores.join(', ')} (debe ser un número).</p>}
+        <button type="button" disabled={errores.length > 0} onClick={guardar} className="min-h-12 w-full rounded-xl bg-teal-700 font-semibold text-white disabled:opacity-50 dark:bg-teal-600">
+          Guardar
+        </button>
+        {yaEditado.length > 0 && (
+          <button
+            type="button"
+            onClick={async () => {
+              await actualizarEdiciones((c) => quitarEdiciones(c, original))
+              onClose()
+            }}
+            className="min-h-12 w-full rounded-xl border border-slate-300 font-semibold dark:border-slate-700"
+          >
+            Volver a lo del Excel
+          </button>
+        )}
+      </div>
+    </Sheet>
+  )
+}
+
+function PanelEdiciones({ base }: { base: Descuento[] }) {
+  const { ediciones, actualizarEdiciones, descuentos } = useDatos()
+  const [abierto, setAbierto] = useState(false)
+  const [estado, setEstado] = useState<string | null>(null)
+  const [confirmar, setConfirmar] = useState(false)
+  const n = ediciones.ediciones.length
+  const exportar = async () => {
+    if (!descuentos) return
+    const r = await entregarArchivo(nombreArchivo('Descuentos'), exportarDescuentos(descuentos, ediciones), MIME_XLSX)
+    setEstado(r === 'cancelado' ? 'Cancelado' : r === 'descargado' ? '✓ Descargado' : '✓ Listo')
+  }
+  const resumen = (e: Edicion) =>
+    (Object.entries(e.valores) as [CampoEditable, unknown][])
+      .map(([k, v]) => `${NOMBRE_CAMPO[k]}: ${typeof v === 'boolean' ? (v ? 'sí' : 'no') : k === 'pct' && typeof v === 'number' ? pct(v) : v === null || v === '' ? '(vacío)' : String(v)}`)
+      .join(' · ')
+  const filas = (e: Edicion) => base.filter((d) => (e.alcance === 'comercio' ? norm(d.comercio) === e.clave : false)).length
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setAbierto(true)}
+        className="mx-4 mt-3 flex min-h-12 w-[calc(100%-2rem)] items-center justify-between gap-3 rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-left text-sm text-violet-900 dark:border-violet-900 dark:bg-violet-950/60 dark:text-violet-100"
+      >
+        <span>
+          <b>{n === 1 ? '1 edición hecha' : `${n} ediciones hechas`} en la app</b> · exporta el Excel para guardarlas en un archivo
+        </span>
+        <span aria-hidden>›</span>
+      </button>
+      <Sheet open={abierto} onClose={() => setAbierto(false)} titulo="Ediciones hechas en la app">
+        <p className="text-sm text-slate-600 dark:text-slate-300">
+          Se guardan en el teléfono y se aplican sobre el Excel cargado. Las de un comercio siguen valiendo en los Excel de los meses siguientes.
+        </p>
+        <ul className="mt-3 divide-y divide-slate-100 text-sm dark:divide-slate-800">
+          {ediciones.ediciones.map((e) => (
+            <li key={`${e.alcance}|${e.clave}`} className="flex items-start justify-between gap-3 py-2">
+              <div className="min-w-0">
+                <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  {e.alcance === 'comercio' ? `Todo el comercio${filas(e) === 0 ? ' · sin descuentos en este Excel' : ''}` : 'Un descuento'}
+                </div>
+                <div className="font-medium">{e.nombre}</div>
+                <div className="text-xs">{resumen(e)}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => actualizarEdiciones((c) => ({ ediciones: c.ediciones.filter((x) => x !== e) }))}
+                className="min-h-11 shrink-0 rounded-lg px-2 text-sm font-semibold text-rose-700 dark:text-rose-400"
+              >
+                Deshacer
+              </button>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-4 space-y-2">
+          <button type="button" onClick={exportar} className="min-h-12 w-full rounded-xl bg-teal-700 font-semibold text-white dark:bg-teal-600">
+            ⬇︎ Exportar Excel con las ediciones
+          </button>
+          {estado && <p className="text-center text-xs text-slate-500">{estado}</p>}
+          {confirmar ? (
+            <div className="flex gap-2">
+              <button type="button" className="min-h-12 w-full rounded-xl border border-slate-300 font-semibold dark:border-slate-700" onClick={() => setConfirmar(false)}>
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="min-h-12 w-full rounded-xl bg-rose-600 font-semibold text-white"
+                onClick={async () => {
+                  await actualizarEdiciones(() => ({ ediciones: [] }))
+                  setConfirmar(false)
+                  setAbierto(false)
+                }}
+              >
+                Sí, descartar todo
+              </button>
+            </div>
+          ) : (
+            <button type="button" className="min-h-12 w-full rounded-xl border border-rose-300 font-semibold text-rose-700 dark:border-rose-800 dark:text-rose-400" onClick={() => setConfirmar(true)}>
+              Descartar todas las ediciones
+            </button>
+          )}
+        </div>
+      </Sheet>
+    </>
   )
 }

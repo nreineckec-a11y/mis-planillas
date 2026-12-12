@@ -140,7 +140,7 @@ export interface DescuentoEnDias {
 }
 
 /** Mismo beneficio aunque venga en una fila por día: comercio, tarjeta, %, monto, tope y condiciones. */
-const claveOferta = (d: Descuento) => [norm(d.comercio), d.tarjeta, d.pct, d.montoFijo, d.tope, norm(d.condiciones)].join('|')
+export const claveOferta = (d: Descuento) => [norm(d.comercio), d.tarjeta, d.pct, d.montoFijo, d.tope, norm(d.condiciones)].join('|')
 
 /** Descuentos de varias fechas, sin repetir el mismo beneficio: cada uno indica en qué fechas aplica. */
 export function descuentosDeDias(items: Descuento[], fechas: Ymd[], f: Filtros): { aplican: DescuentoEnDias[]; revisar: Descuento[] } {

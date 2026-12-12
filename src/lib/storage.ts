@@ -1,6 +1,7 @@
 // Persistencia local en IndexedDB. Nada sale del dispositivo.
 import type { Registro, Tipo } from './model'
 import { SIN_CAMBIOS, type CambiosTrabajo } from './cuentas/cambios'
+import { SIN_EDICIONES, type CambiosDescuentos } from './descuentos/ediciones'
 
 const DB = 'mis-planillas'
 const STORE = 'registros'
@@ -48,6 +49,14 @@ export const leerArchivo = (tipo: Tipo) => tx<ArchivoGuardado | undefined>('read
 // Cambios hechos en la app (turnos agregados, marcas de pago): sobreviven a cargar un Excel nuevo.
 const CLAVE_CAMBIOS = 'cambios-trabajo'
 export const guardarCambios = (c: CambiosTrabajo) => tx('readwrite', (s) => s.put(c, CLAVE_CAMBIOS))
+// Ediciones de descuentos hechas en la app.
+const CLAVE_EDICIONES = 'ediciones-descuentos'
+export const guardarEdiciones = (c: CambiosDescuentos) => tx('readwrite', (s) => s.put(c, CLAVE_EDICIONES))
+export async function leerEdiciones(): Promise<CambiosDescuentos> {
+  const c = await tx<CambiosDescuentos | undefined>('readonly', (s) => s.get(CLAVE_EDICIONES))
+  return { ...SIN_EDICIONES, ...c }
+}
+
 export async function leerCambios(): Promise<CambiosTrabajo> {
   const c = await tx<CambiosTrabajo | undefined>('readonly', (s) => s.get(CLAVE_CAMBIOS))
   return { ...SIN_CAMBIOS, ...c }

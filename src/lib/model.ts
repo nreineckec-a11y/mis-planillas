@@ -111,6 +111,8 @@ export interface Descuento {
   /** Versión liviana de la foto para la lista (columna "Miniatura"); si no viene, se usa la foto. */
   miniatura: string | null
   noVerificado: boolean
+  /** Campos cambiados en la app (solo en memoria, al aplicar las ediciones). */
+  editados?: string[]
 }
 
 export interface DatosDescuentos {
