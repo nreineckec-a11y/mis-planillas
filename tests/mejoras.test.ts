@@ -33,13 +33,17 @@ describe('revisar categorías', () => {
   it('encuentra "Por confirmar", varias categorías y subcategorías que no corresponden', () => {
     const datos = [
       ...items,
-      { ...items[0], id: 900, comercio: 'Restorán Uno', categoria: 'Delivery' },
+      { ...items[0], id: 900, comercio: 'Restorán Uno', categoria: 'Panoramas y entretención', tipo: 'Entretención' },
+      { ...items[0], id: 902, comercio: 'En Local Y App', categoria: 'Restaurantes' },
+      { ...items[0], id: 903, comercio: 'En Local Y App', categoria: 'Delivery' },
       { ...items[0], id: 901, comercio: 'Óptica Rara', categoria: 'Salud, belleza y bienestar', tipo: 'Pizzería' },
     ]
     const p = revisarCategorias(datos)
     const de = (t: string) => p.filter((x) => x.tipo === t).map((x) => x.comercio)
     expect(de('por-confirmar')).toContain('Café Ñandú')
     expect(de('varias-categorias')).toContain('Restorán Uno')
+    // Restaurantes y Delivery a la vez es solo otro canal: no es un problema.
+    expect(de('varias-categorias')).not.toContain('En Local Y App')
     expect(de('tipo-no-corresponde')).toEqual(['Óptica Rara'])
     expect(p.find((x) => x.comercio === 'Óptica Rara')!.opciones).toContain('Óptica')
     // "Está bien así" los saca de la lista.

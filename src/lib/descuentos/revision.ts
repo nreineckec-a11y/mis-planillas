@@ -25,7 +25,8 @@ export const SUBCATEGORIAS: Record<string, string[]> = {
 }
 
 const COMIDA = new Set(['restaurantes', 'delivery', 'cafes, heladerias y pastelerias'].map(norm))
-export const esCategoriaComida = (cat: string) => COMIDA.has(norm(cat)) || /restaur|delivery|cafe/.test(norm(cat))
+const CANAL_COMIDA = new Set(['restaurantes', 'delivery'].map(norm))
+export const esCategoriaComida =(cat: string) => COMIDA.has(norm(cat)) || /restaur|delivery|cafe/.test(norm(cat))
 
 export type TipoProblema = 'por-confirmar' | 'varias-categorias' | 'tipo-no-corresponde'
 
@@ -57,7 +58,9 @@ export function revisarCategorias(items: Descuento[], ignorados: string[] = []):
     if (fuera.has(k)) continue
     const d = ds[0]
     const categorias = [...new Set(ds.map((x) => x.categoria).filter(Boolean))]
-    if (categorias.length > 1) {
+    // En local (Restaurantes) y por app (Delivery) a la vez es normal: cambia el canal, no la categoría.
+    const soloCanal = categorias.every((c) => CANAL_COMIDA.has(norm(c)))
+    if (categorias.length > 1 && !soloCanal) {
       problemas.push({
         tipo: 'varias-categorias',
         clave: k,
