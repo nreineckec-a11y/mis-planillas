@@ -12,6 +12,7 @@ import { exportarDescuentos, MIME_XLSX, nombreArchivo } from '../lib/exportar'
 import { entregarArchivo } from '../lib/descargar'
 import { toNumber } from '../lib/text'
 import { prefGuardar, prefLeer } from '../lib/storage'
+import { BotonMiExcel } from '../components/BotonMiExcel'
 import { useDatos, useHoy } from '../state'
 
 const LETRAS = ['L', 'M', 'M', 'J', 'V', 'S', 'D']
@@ -852,8 +853,9 @@ function PanelEdiciones({ base }: { base: Descuento[] }) {
           ))}
         </ul>
         <div className="mt-4 space-y-2">
-          <button type="button" onClick={exportar} className="min-h-12 w-full rounded-xl bg-teal-700 font-semibold text-white dark:bg-teal-600">
-            ⬇︎ Exportar Excel con las ediciones
+          <BotonMiExcel tipo="descuentos" />
+          <button type="button" onClick={exportar} className="min-h-12 w-full rounded-xl border border-teal-700 font-semibold text-teal-800 dark:border-teal-500 dark:text-teal-300">
+            ⬇︎ Excel armado por la app (con las ediciones)
           </button>
           {estado && <p className="text-center text-xs text-slate-500">{estado}</p>}
           {confirmar ? (

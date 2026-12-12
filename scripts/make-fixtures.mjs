@@ -31,7 +31,9 @@ async function cuentas() {
   ]
   filas.forEach(([c, p, d, m, pg], i) => {
     const r = i + 2
-    det.addRow([c, p, d, m, { formula: `IF(C${r}="Me debe",D${r},-D${r})` }, pg, { formula: `B${r}&F${r}` }])
+    // "clave" como fórmula compartida (lo que guarda Excel al arrastrar una fórmula).
+    const clave = r === 2 ? { formula: 'B2&F2', shareType: 'shared', ref: `G2:G${filas.length + 1}` } : { sharedFormula: 'G2' }
+    det.addRow([c, p, d, m, { formula: `IF(C${r}="Me debe",D${r},-D${r})` }, pg, clave])
   })
   // Bloque de resumen en I:J (debe ignorarse).
   det.getCell('I1').value = 'Total'

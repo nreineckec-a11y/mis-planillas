@@ -16,6 +16,7 @@ import {
 import { clp, clpSigno } from '../lib/format'
 import type { Direccion } from '../lib/model'
 import { norm, toNumber } from '../lib/text'
+import { BotonMiExcel } from '../components/BotonMiExcel'
 import { useDatos } from '../state'
 
 const tono = (n: number): 'pos' | 'neg' | 'neutral' => (n > 0 ? 'pos' : n < 0 ? 'neg' : 'neutral')
@@ -447,6 +448,7 @@ function PanelCambios() {
           )}
         </ul>
         <div className="mt-4 space-y-2">
+          <BotonMiExcel tipo="cuentas" />
           <button type="button" className={BOTON} onClick={async () => setCopiado(await copiar(textoCambiosPersonal(personal, cambios)))}>
             {copiado === true ? '✓ Copiado' : copiado === false ? 'No se pudo copiar' : 'Copiar resumen para pasar al Excel'}
           </button>

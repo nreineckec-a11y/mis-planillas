@@ -116,8 +116,8 @@ try {
     if (!(await page.locator('[role=dialog]').getByText('✏️ Editado en la app: Categoría').count())) errores.push('el detalle no muestra la edición')
     await page.getByRole('button', { name: 'Cerrar' }).last().click()
     await page.getByText('1 edición hecha en la app').click()
-    const [desc] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), page.getByRole('button', { name: '⬇︎ Exportar Excel con las ediciones' }).click()])
-    if (!desc.suggestedFilename().startsWith('Descuentos_')) errores.push('exportación con ediciones sin nombre esperado')
+    const [desc] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), page.getByRole('button', { name: '⬇︎ Mi Excel de descuentos con los cambios' }).click()])
+    if (!/^descuentos_con_cambios_\d{4}-\d{2}-\d{2}\.xlsx$/.test(desc.suggestedFilename())) errores.push(`exportación con ediciones sin nombre esperado: ${desc.suggestedFilename()}`)
     await shot('28-ediciones')
     await page.getByRole('button', { name: 'Cerrar' }).last().click()
     if (!(await page.getByRole('group', { name: 'Categoría' }).getByRole('button', { name: /Cafés/ }).count())) errores.push('la categoría editada no aparece en los chips')
@@ -209,6 +209,11 @@ try {
       if (firma !== 'PK') errores.push(`la exportación ${nombre} no es un .xlsx`)
     }
     await page.getByText('✓ Descargado').first().waitFor()
+    // Tu Excel original con los cambios de la app escritos dentro.
+    const [miExcel] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), page.getByRole('button', { name: '⬇︎ Mi Excel de cuentas con los cambios' }).click()])
+    if (!/^cuentas_con_cambios_/.test(miExcel.suggestedFilename())) errores.push(`nombre de Mi Excel inesperado: ${miExcel.suggestedFilename()}`)
+    await miExcel.saveAs(join(shots, `${esquema}-${miExcel.suggestedFilename()}`))
+    await page.getByText(/cambios? escritos? en tu Excel/).waitFor()
     await shot('26-exportar')
     // Tema elegido a mano, distinto al del teléfono.
     const contrario = esquema === 'light' ? '🌙 Oscuro' : '☀️ Claro'

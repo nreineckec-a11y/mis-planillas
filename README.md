@@ -91,7 +91,20 @@ Las ediciones quedan en el teléfono, aparte del Excel; el aviso morado de Descu
 
 ## Exportar a Excel
 
-Ajustes → **Exportar a Excel** genera, en el dispositivo:
+### Tu Excel con los cambios (recomendado)
+
+Ajustes → Exportar a Excel → **"Mi Excel de cuentas/descuentos con los cambios"** (también en los avisos morados de Personas, Trabajo y Descuentos). Toma la copia de tu Excel original que la app guardó al cargarlo y escribe dentro lo que cambiaste en la app, **sin tocar lo demás** (fórmulas, formatos, otras hojas):
+
+- Cuentas: «Pagado» de los cobros marcados; estado y liquidación de las horas extra marcadas; cobros nuevos, personas nuevas (en `Personal - Resumen`), turnos de horas extra y compensatorias nuevos como filas al final de cada tabla, con las fórmulas de la fila de arriba copiadas hacia abajo (también las compartidas).
+- Descuentos: las celdas editadas en «Por día» (la marca amarilla de "no verificado" y las hojas por tarjeta no se modifican).
+- Excel recalcula todas las fórmulas al abrirlo. Si justo debajo de una tabla hay contenido (p. ej. una fila de totales), la app no agrega filas ahí y lo avisa.
+- Si cargas ese archivo en la app, reconoce sus cambios como incluidos y los quita de los avisos.
+
+El editor está en `src/lib/xlsx/patch.ts` y la lógica en `src/lib/excelBase.ts`.
+
+### Resumen armado por la app
+
+Ajustes → Exportar a Excel genera, en el dispositivo:
 
 - **Cuentas y trabajo**: hoja Resumen con totales, `Personal - Resumen`, `Personal - Detalle`, `Trabajo - Horas extra <año>` y `Trabajo - Compensatorias <año>`, con los cambios hechos en la app ya aplicados, los montos y saldos calculados, y una columna **Origen** (Excel / agregado o cambiado en la app). Horas extra y compensatorias van ordenadas por fecha.
 - **Descuentos**: `Resumen` (título del mes y filas por tarjeta) y `Por día` con todas las columnas, el amarillo de "no verificado", los enlaces de foto y las ediciones hechas en la app (en celeste). Las fotos incrustadas no se exportan.

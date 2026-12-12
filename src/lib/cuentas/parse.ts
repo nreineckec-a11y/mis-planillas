@@ -30,7 +30,7 @@ export interface ResultadoCuentas {
 
 // ---------- Personal ----------
 
-const COLS_PERSONAL: ColumnSpec[] = [
+export const COLS_PERSONAL: ColumnSpec[] = [
   { key: 'concepto', names: ['Concepto'], required: true },
   { key: 'persona', names: ['Persona'], required: true },
   { key: 'direccion', names: ['Dirección', 'Direccion'], required: true },
@@ -119,7 +119,7 @@ function paramNumber(sheet: Sheet, labels: string[], ignorarFormulas: boolean): 
 
 // ---------- Horas extra ----------
 
-const COLS_HE: ColumnSpec[] = [
+export const COLS_HE: ColumnSpec[] = [
   { key: 'mes', names: ['Mes'], required: true },
   { key: 'fecha', names: ['Fecha'] },
   { key: 'detalle', names: ['Detalle'] },
@@ -201,7 +201,7 @@ function parseHorasExtra(wb: Workbook, sheet: Sheet, adv: Advertencia[]): HojaHo
 
 // ---------- Compensatorias ----------
 
-const COLS_COMP: ColumnSpec[] = [
+export const COLS_COMP: ColumnSpec[] = [
   { key: 'fecha', names: ['Fecha'], required: true },
   { key: 'detalle', names: ['Detalle'] },
   { key: 'horasTrabajadas', names: ['Horas trabajadas'], required: true },

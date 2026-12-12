@@ -6,6 +6,7 @@ import type { Advertencia, Registro, Tipo } from '../lib/model'
 import { useMostrarFotos, useTema } from '../lib/prefs'
 import { entregarArchivo, type Entrega } from '../lib/descargar'
 import { exportarCuentas, exportarDescuentos, MIME_XLSX, nombreArchivo } from '../lib/exportar'
+import { BotonMiExcel } from '../components/BotonMiExcel'
 import { useDatos } from '../state'
 
 const NOMBRE: Record<Tipo, string> = { cuentas: 'Cuentas por cobrar', descuentos: 'Descuentos' }
@@ -173,9 +174,18 @@ function Exportar() {
   return (
     <Card className="mt-3 text-sm">
       <h2 className="font-semibold">Exportar a Excel</h2>
+      <h3 className="mt-2 font-medium">Tu Excel con los cambios</h3>
       <p className="mt-1 text-slate-600 dark:text-slate-300">
-        Arma un .xlsx con lo que ves en la app, incluidos los cambios hechos aquí y los cálculos. Usa las mismas hojas y columnas que tus Excel, así que
-        también se puede volver a cargar.
+        Tu propio archivo (el último que cargaste), con sus fórmulas, formato y hojas, más lo que cambiaste en la app: pagos, estados, cobros, personas,
+        turnos de horas extra y compensatorias, y ediciones de descuentos. Las filas nuevas van al final de cada tabla.
+      </p>
+      <div className="mt-3 space-y-2">
+        <BotonMiExcel tipo="cuentas" />
+        <BotonMiExcel tipo="descuentos" />
+      </div>
+      <h3 className="mt-4 font-medium">Resumen armado por la app</h3>
+      <p className="mt-1 text-slate-600 dark:text-slate-300">
+        Un Excel nuevo con lo que ves en la app y los cálculos ya hechos (montos, saldos, columna «Origen»). Se puede volver a cargar.
       </p>
       <div className="mt-3 space-y-2">
         <div>

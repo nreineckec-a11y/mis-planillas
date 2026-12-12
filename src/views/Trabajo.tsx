@@ -38,6 +38,7 @@ import { clp, horas } from '../lib/format'
 import type { EstadoHE, HojaCompensatorias, HojaHorasExtra, Parametros } from '../lib/model'
 import { toNumber } from '../lib/text'
 import { prefGuardar, prefLeer } from '../lib/storage'
+import { BotonMiExcel } from '../components/BotonMiExcel'
 import { useDatos, useHoy } from '../state'
 
 const COLOR_ESTADO: Record<string, string> = {
@@ -202,6 +203,7 @@ function PanelCambios() {
           ))}
         </ul>
         <div className="mt-4 space-y-2">
+          <BotonMiExcel tipo="cuentas" />
           <button type="button" className={BOTON} onClick={async () => setCopiado(await copiar(textoCambios(datos, cambios)))}>
             {copiado === true ? '✓ Copiado' : copiado === false ? 'No se pudo copiar' : 'Copiar resumen para pasar al Excel'}
           </button>
