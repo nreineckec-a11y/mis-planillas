@@ -89,6 +89,23 @@ En el detalle de un descuento, **✏️ Editar datos** permite cambiar categorí
 
 Las ediciones quedan en el teléfono, aparte del Excel; el aviso morado de Descuentos las lista (con "Deshacer") y permite **exportar el Excel ya modificado**. En la exportación, las celdas editadas van en celeste y la columna "Editado en la app" dice qué cambió. Al cargar un Excel que ya trae un cambio, esa edición se descarta sola.
 
+## Favoritos, destacados, ahorro, novedades y revisión de categorías
+
+- **Favoritos**: en el detalle de un descuento, "☆ Favorito". En Por día, el chip "⭐ Favoritos" muestra solo esos comercios.
+- **Destacados**: arriba de la lista, tus favoritos con descuento en los días elegidos y "lo mejor en tus sectores" (restaurantes; los sectores se eligen en Ajustes → Preferencias).
+- **Ahorro**: "💰 Usé este descuento" calcula lo ahorrado con el % y el tope (o el monto fijo). El chip "💰 Ahorro" muestra el total del mes, por tarjeta, y el detalle.
+- **Novedades**: al cargar el Excel de un mes nuevo, la app lo compara con el anterior (comercio + tarjeta + día) y muestra nuevos, cambios de % y los que ya no están.
+- **Revisar categorías**: lista los comercios con tipo "Por confirmar", con varias categorías o con una subcategoría que no corresponde (según las listas del prompt) y los corrige con un toque para todo el comercio (queda como edición de la app y sale en tu Excel con los cambios). "Está bien así" los saca de la lista.
+
+## Seguimiento de cobros y conciliación de horas extra
+
+- Personas: al copiar el cobro se anota la fecha ("Marcar cobrado hoy" si lo enviaste de otra forma). La lista muestra "cobro enviado hace N días" y "⏰ Por cobrar" filtra los que siguen sin pagar después de los días elegidos en Ajustes.
+- Trabajo → Horas extra → "🧾 Conciliar con la liquidación": los turnos pagados agrupados por liquidación, con el estimado; anotas lo que realmente te pagaron y ves la diferencia.
+
+## Copia de seguridad
+
+Ajustes → Copia de seguridad → "Crear copia" genera un `.json` con tus Excel originales, los cambios y ediciones hechos en la app, favoritos, ahorro, cobros enviados, conciliaciones y preferencias. "Restaurar copia" reemplaza todo lo de la app por el contenido del archivo (sirve para otro teléfono). Todo sigue en el dispositivo: la copia la guardas tú (Archivos, iCloud, correo).
+
 ## Exportar a Excel
 
 ### Tu Excel con los cambios (recomendado)
