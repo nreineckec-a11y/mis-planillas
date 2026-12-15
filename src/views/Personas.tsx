@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { Card, Chip, Colapsable, Etiqueta, Header, Segmented, Sheet, Stat, Vacio, copiar, cx } from '../components/ui'
+import { Card, Chip, Colapsable, Header, Segmented, Sheet, Stat, Vacio, copiar, cx } from '../components/ui'
 import { neto, resumenPersonal, textoCobro, type ResumenPersona } from '../lib/cuentas/calc'
 import { nuevoId } from '../lib/cuentas/cambios'
 import {
@@ -21,7 +21,6 @@ import { estadoCobro } from '../lib/cuentas/seguimiento'
 import { useDatos, useHoy } from '../state'
 
 const tono = (n: number): 'pos' | 'neg' | 'neutral' => (n > 0 ? 'pos' : n < 0 ? 'neg' : 'neutral')
-const CHIP_APP = 'bg-violet-100 text-violet-800 dark:bg-violet-900/60 dark:text-violet-200'
 const INPUT = 'min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-base dark:border-slate-700 dark:bg-slate-950'
 const BOTON = 'min-h-12 w-full rounded-xl bg-teal-700 font-semibold text-white active:bg-teal-800 disabled:opacity-50 dark:bg-teal-600'
 const BOTON_SEC = 'min-h-12 w-full rounded-xl border border-slate-300 font-semibold dark:border-slate-700'
@@ -61,7 +60,6 @@ export default function Personas() {
   return (
     <>
       <Header titulo="Personas" sub={cuentas.archivo} />
-      {totalCambiosPersonal(cambios) > 0 && <PanelCambios />}
       <div className="px-4 pb-6">
         {!personal && <p className="mt-3 text-sm text-amber-700 dark:text-amber-400">El Excel cargado no tiene la hoja "Personal - Detalle"; lo que agregues queda solo en la app.</p>}
         <Card className="mt-3">
@@ -104,7 +102,6 @@ export default function Personas() {
                   <div className="text-xs text-slate-500 dark:text-slate-400">
                     {p.pendientes.length === 1 ? '1 ítem pendiente' : `${p.pendientes.length} ítems pendientes`}
                   </div>
-                  {nuevas.has(norm(p.persona)) && <Etiqueta className={cx('mt-1', CHIP_APP)}>Agregada en la app</Etiqueta>}
                   {(() => {
                     const s = seguimiento(p.persona, p.netoPendiente)
                     if (!s) return null
@@ -155,7 +152,6 @@ function FilaItem({ i, marcada, onToggle, onAbrir, accion }: { i: ItemVista; mar
       <span className="min-w-0 text-sm">
         {i.concepto || <i className="text-slate-400">Sin concepto</i>}
         {!i.direccion && <span className="ml-1 text-xs text-amber-600">(sin dirección)</span>}
-        {i.origen === 'app' && <Etiqueta className={cx('ml-1', CHIP_APP)}>nuevo</Etiqueta>}
       </span>
       <span className={cx('shrink-0 text-sm font-semibold tabular-nums', n > 0 && 'text-emerald-600 dark:text-emerald-400', n < 0 && 'text-rose-600 dark:text-rose-400')}>
         {i.direccion ? clpSigno(n) : clp(i.monto)}
@@ -437,7 +433,7 @@ function FormPersona({ personas, onClose, onCreada }: { personas: string[]; onCl
   )
 }
 
-function PanelCambios() {
+export function PanelCambiosPersonas() {
   const { cambios, cuentas, actualizarCambios } = useDatos()
   const [abierto, setAbierto] = useState(false)
   const [copiado, setCopiado] = useState<boolean | null>(null)
@@ -457,20 +453,21 @@ function PanelCambios() {
       </button>
     </li>
   )
+  if (n === 0) return null
   return (
     <>
       <button
         type="button"
         onClick={() => setAbierto(true)}
-        className="mx-4 mt-3 flex min-h-12 w-[calc(100%-2rem)] items-center justify-between gap-3 rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-left text-sm text-violet-900 dark:border-violet-900 dark:bg-violet-950/60 dark:text-violet-100"
+        className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-slate-200 px-3 py-2 text-left text-sm dark:border-slate-700"
       >
         <span>
-          <b>{n === 1 ? '1 cambio hecho' : `${n} cambios hechos`} en la app</b> {n === 1 ? 'aún no está' : 'aún no están'} en el Excel
+          <b>Personas</b> · {n === 1 ? '1 cambio' : `${n} cambios`}
           {huerfanos > 0 && <span className="block text-xs text-amber-700 dark:text-amber-400">⚠︎ {huerfanos} no encuentran su ítem en el Excel</span>}
         </span>
         <span aria-hidden>›</span>
       </button>
-      <Sheet open={abierto} onClose={() => setAbierto(false)} titulo="Cambios hechos en la app">
+      <Sheet open={abierto} onClose={() => setAbierto(false)} titulo="Cambios en Personas">
         <p className="text-sm text-slate-600 dark:text-slate-300">
           Se guardan en el teléfono y se mantienen aunque cargues un Excel nuevo. Cuando el Excel que cargues ya los incluya, la app los quita sola.
         </p>

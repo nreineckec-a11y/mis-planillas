@@ -116,11 +116,15 @@ try {
     if (!(await page.locator('[role=dialog]').getByText('Cafés – De especialidad').count())) errores.push('el detalle no muestra la edición')
     if (await page.getByText(/editado en la app/i).count()) errores.push('sigue apareciendo la etiqueta "editado en la app"')
     await page.getByRole('button', { name: 'Cerrar' }).last().click()
-    await page.getByText('1 edición hecha en la app').click()
-    const [desc] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), page.getByRole('button', { name: '⬇︎ Mi Excel de descuentos con los cambios' }).click()])
+    if (await page.getByText(/hechas? en la app/).count()) errores.push('sigue el aviso de ediciones en Descuentos')
+    await page.locator('nav').getByRole('button', { name: /Ajustes/ }).click()
+    await page.getByRole('button', { name: /Descuentos · 1 edición/ }).click()
+    const [desc] = await Promise.all([page.waitForEvent('download', { timeout: 10000 }), page.getByRole('dialog').getByRole('button', { name: '⬇︎ Mi Excel de descuentos con los cambios' }).click()])
     if (!/^descuentos_con_cambios_\d{4}-\d{2}-\d{2}\.xlsx$/.test(desc.suggestedFilename())) errores.push(`exportación con ediciones sin nombre esperado: ${desc.suggestedFilename()}`)
     await shot('28-ediciones')
     await page.getByRole('button', { name: 'Cerrar' }).last().click()
+    await page.locator('nav').getByRole('button', { name: /Descuentos/ }).click()
+    await page.getByRole('button', { name: 'Por día' }).click()
     if (!(await page.getByRole('group', { name: 'Categoría' }).getByRole('button', { name: /Cafés/ }).count())) errores.push('la categoría editada no aparece en los chips')
 
     // Favorito y ahorro.
@@ -145,7 +149,7 @@ try {
     if (await page.locator('[role=dialog]').getByText('Café Ñandú').count()) errores.push('la corrección de categoría no sacó el problema de la lista')
     await page.getByRole('button', { name: 'Cerrar' }).last().click()
 
-    await page.getByRole('button', { name: /Personas/ }).click()
+    await page.locator('nav').getByRole('button', { name: /Personas/ }).click()
     await shot('07-personas')
     await page.getByText('Ana Ficticia').click()
     await page.getByRole('button', { name: 'Copiar cobro' }).click()
@@ -175,10 +179,10 @@ try {
     await page.getByRole('button', { name: 'Agregar persona' }).click()
     await page.getByRole('button', { name: 'Cerrar' }).last().click()
     await page.getByText('Gonzalo Prueba').waitFor()
-    await page.getByText('3 cambios hechos en la app').waitFor()
+    if (await page.getByText(/en la app/).count()) errores.push('Personas sigue mostrando avisos "en la app"')
     await shot('23-personas-cambios')
 
-    await page.getByRole('button', { name: /Trabajo/ }).click()
+    await page.locator('nav').getByRole('button', { name: /Trabajo/ }).click()
     await shot('09-horas-extra')
     // Conciliar con la liquidación.
     await page.getByRole('button', { name: /Conciliar con la liquidación/ }).click()
@@ -208,25 +212,28 @@ try {
     await page.getByRole('button', { name: '✓ Marcar pagados' }).click()
     await page.getByRole('button', { name: 'Liq. octubre' }).click()
     await page.getByRole('button', { name: /Marcar 2 turnos como pagados/ }).click()
-    await page.getByText('2 cambios hechos en la app').waitFor()
     await shot('15-pagados')
     const pagado = await page.locator('button[aria-pressed]').filter({ hasText: 'Pagado' }).first().innerText()
     if (!pagado.includes('$132.500')) errores.push(`total pagado inesperado: ${pagado}`)
 
     // Al cargar de nuevo el mismo Excel, los cambios se mantienen.
-    await page.getByRole('button', { name: /Ajustes/ }).click()
+    await page.locator('nav').getByRole('button', { name: /Ajustes/ }).click()
     await page.locator('input[type=file]').first().setInputFiles(['tests/fixtures/cuentas.xlsx'])
     await page.getByText('Quedan 2 cambios de la app por pasar al Excel.').waitFor()
     await page.getByRole('button', { name: 'Listo' }).click()
-    await page.getByRole('button', { name: /Trabajo/ }).click()
+    await page.locator('nav').getByRole('button', { name: /Trabajo/ }).click()
     await page.getByText('Turno sábado').waitFor()
-    await page.getByText('2 cambios hechos en la app').click()
+    if (await page.getByText(/en la app/).count()) errores.push('Trabajo sigue mostrando avisos "en la app"')
+    await page.locator('nav').getByRole('button', { name: /Ajustes/ }).click()
+    await page.getByRole('button', { name: /Personas · 3 cambios/ }).waitFor()
+    await page.getByRole('button', { name: /Trabajo · 2 cambios/ }).click()
     await shot('16-cambios-app')
     await page.getByRole('button', { name: 'Cerrar' }).last().click()
+    await page.locator('nav').getByRole('button', { name: /Trabajo/ }).click()
 
     await page.getByRole('button', { name: 'Compensatorias' }).click()
     await shot('10-compensatorias')
-    await page.getByRole('button', { name: /Ajustes/ }).click()
+    await page.locator('nav').getByRole('button', { name: /Ajustes/ }).click()
     await shot('11-ajustes')
     // Exportar a Excel: se descarga y se puede leer.
     for (const [boton, prefijo] of [['⬇︎ Cuentas y trabajo', 'Cuentas_y_trabajo_'], ['⬇︎ Descuentos', 'Descuentos_']]) {

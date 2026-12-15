@@ -84,7 +84,6 @@ export default function Descuentos() {
           Estos descuentos son de <b>{MESES[periodo.m - 1]} {periodo.y}</b>; carga el Excel nuevo.
         </div>
       )}
-      {ediciones.ediciones.length > 0 && <PanelEdiciones base={base} />}
       <div className="px-4">
         <BarraExtras items={items} base={base} />
       </div>
@@ -816,8 +815,9 @@ function FormEditar({ original, actual, base, onClose }: { original: Descuento; 
   )
 }
 
-function PanelEdiciones({ base }: { base: Descuento[] }) {
+export function PanelEdiciones() {
   const { ediciones, actualizarEdiciones, descuentos } = useDatos()
+  const base = descuentos?.datos.items ?? []
   const [abierto, setAbierto] = useState(false)
   const [estado, setEstado] = useState<string | null>(null)
   const [confirmar, setConfirmar] = useState(false)
@@ -832,19 +832,20 @@ function PanelEdiciones({ base }: { base: Descuento[] }) {
       .map(([k, v]) => `${NOMBRE_CAMPO[k]}: ${typeof v === 'boolean' ? (v ? 'sí' : 'no') : k === 'pct' && typeof v === 'number' ? pct(v) : v === null || v === '' ? '(vacío)' : String(v)}`)
       .join(' · ')
   const filas = (e: Edicion) => base.filter((d) => (e.alcance === 'comercio' ? norm(d.comercio) === e.clave : false)).length
+  if (n === 0) return null
   return (
     <>
       <button
         type="button"
         onClick={() => setAbierto(true)}
-        className="mx-4 mt-3 flex min-h-12 w-[calc(100%-2rem)] items-center justify-between gap-3 rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-left text-sm text-violet-900 dark:border-violet-900 dark:bg-violet-950/60 dark:text-violet-100"
+        className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-slate-200 px-3 py-2 text-left text-sm dark:border-slate-700"
       >
         <span>
-          <b>{n === 1 ? '1 edición hecha' : `${n} ediciones hechas`} en la app</b> · exporta el Excel para guardarlas en un archivo
+          <b>Descuentos</b> · {n === 1 ? '1 edición' : `${n} ediciones`}
         </span>
         <span aria-hidden>›</span>
       </button>
-      <Sheet open={abierto} onClose={() => setAbierto(false)} titulo="Ediciones hechas en la app">
+      <Sheet open={abierto} onClose={() => setAbierto(false)} titulo="Ediciones en Descuentos">
         <p className="text-sm text-slate-600 dark:text-slate-300">
           Se guardan en el teléfono y se aplican sobre el Excel cargado. Las de un comercio siguen valiendo en los Excel de los meses siguientes.
         </p>

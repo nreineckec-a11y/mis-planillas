@@ -87,7 +87,7 @@ En el detalle de un descuento, **✏️ Editar datos** permite cambiar categorí
 - **Este descuento**: ese beneficio de esa tarjeta (todas sus filas por día).
 - **Todo el comercio**: todos sus descuentos, con cualquier tarjeta. Sirve para corregir una categoría de una vez y se mantiene en los Excel de los meses siguientes si el comercio vuelve a aparecer.
 
-Las ediciones quedan en el teléfono, aparte del Excel; el aviso morado de Descuentos las lista (con "Deshacer") y permite **exportar el Excel ya modificado**. En la exportación, las celdas editadas van en celeste y la columna "Editado en la app" dice qué cambió. Al cargar un Excel que ya trae un cambio, esa edición se descarta sola.
+Las ediciones quedan en el teléfono, aparte del Excel; Ajustes → "Cambios sin pasar al Excel" las lista (con "Deshacer") y permite **exportar el Excel ya modificado**. Los registros editados no llevan etiquetas ni marcas, ni en la app ni en el Excel exportado. Al cargar un Excel que ya trae un cambio, esa edición se descarta sola.
 
 ## Favoritos, destacados, ahorro, novedades y revisión de categorías
 
@@ -110,12 +110,12 @@ Ajustes → Copia de seguridad → "Crear copia" genera un `.json` con tus Excel
 
 ### Tu Excel con los cambios (recomendado)
 
-Ajustes → Exportar a Excel → **"Mi Excel de cuentas/descuentos con los cambios"** (también en los avisos morados de Personas, Trabajo y Descuentos). Toma la copia de tu Excel original que la app guardó al cargarlo y escribe dentro lo que cambiaste en la app, **sin tocar lo demás** (fórmulas, formatos, otras hojas):
+Ajustes → Exportar a Excel → **"Mi Excel de cuentas/descuentos con los cambios"** (también en Ajustes → "Cambios sin pasar al Excel"). Toma la copia de tu Excel original que la app guardó al cargarlo y escribe dentro lo que cambiaste en la app, **sin tocar lo demás** (fórmulas, formatos, otras hojas):
 
 - Cuentas: «Pagado» de los cobros marcados; estado y liquidación de las horas extra marcadas; cobros nuevos, personas nuevas (en `Personal - Resumen`), turnos de horas extra y compensatorias nuevos como filas al final de cada tabla, con las fórmulas de la fila de arriba copiadas hacia abajo (también las compartidas).
 - Descuentos: las celdas editadas en «Por día» (la marca amarilla de "no verificado" y las hojas por tarjeta no se modifican).
 - Excel recalcula todas las fórmulas al abrirlo. Si justo debajo de una tabla hay contenido (p. ej. una fila de totales), la app no agrega filas ahí y lo avisa.
-- Si cargas ese archivo en la app, reconoce sus cambios como incluidos y los quita de los avisos.
+- Si cargas ese archivo en la app, reconoce sus cambios como incluidos y los quita de la lista de cambios.
 
 El editor está en `src/lib/xlsx/patch.ts` y la lógica en `src/lib/excelBase.ts`.
 
@@ -124,9 +124,9 @@ El editor está en `src/lib/xlsx/patch.ts` y la lógica en `src/lib/excelBase.ts
 Ajustes → Exportar a Excel genera, en el dispositivo:
 
 - **Cuentas y trabajo**: hoja Resumen con totales, `Personal - Resumen`, `Personal - Detalle`, `Trabajo - Horas extra <año>` y `Trabajo - Compensatorias <año>`, con los cambios hechos en la app ya aplicados, los montos y saldos calculados, y una columna **Origen** (Excel / agregado o cambiado en la app). Horas extra y compensatorias van ordenadas por fecha.
-- **Descuentos**: `Resumen` (título del mes y filas por tarjeta) y `Por día` con todas las columnas, el amarillo de "no verificado", los enlaces de foto y las ediciones hechas en la app (en celeste). Las fotos incrustadas no se exportan.
+- **Descuentos**: `Resumen` (título del mes y filas por tarjeta) y `Por día` con todas las columnas, el amarillo de "no verificado", los enlaces de foto y las ediciones hechas en la app ya aplicadas (sin marcas). Las fotos incrustadas no se exportan.
 
-Las hojas usan los mismos nombres y encabezados que los Excel de origen, así que el archivo se puede volver a cargar en la app; si se carga el de cuentas, la app reconoce sus propios cambios como incluidos y los quita del aviso morado. En el teléfono se abre el menú de compartir (Guardar en Archivos, WhatsApp, correo); en el computador se descarga. El .xlsx lo arma un escritor propio (`src/lib/xlsx/writer.ts`), sin servidor.
+Las hojas usan los mismos nombres y encabezados que los Excel de origen, así que el archivo se puede volver a cargar en la app; si se carga el de cuentas, la app reconoce sus propios cambios como incluidos y los quita de la lista de cambios. En el teléfono se abre el menú de compartir (Guardar en Archivos, WhatsApp, correo); en el computador se descarga. El .xlsx lo arma un escritor propio (`src/lib/xlsx/writer.ts`), sin servidor.
 
 ## Apariencia
 

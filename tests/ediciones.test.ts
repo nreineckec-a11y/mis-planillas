@@ -34,13 +34,15 @@ describe('ediciones de descuentos', () => {
     expect(editar(SIN_EDICIONES, d, 'descuento', { categoria: 'Cafés', pct: d.pct }).ediciones[0].valores).toEqual({ categoria: 'Cafés' })
   })
 
-  it('el Excel exportado trae las ediciones marcadas y, al volver a cargarlo, se reconocen como incluidas', () => {
+  it('el Excel exportado trae las ediciones sin marcas y, al volver a cargarlo, se reconocen como incluidas', () => {
     const c = editar(SIN_EDICIONES, de('Restorán Uno'), 'comercio', { categoria: 'Delivery – Italiano' })
     const bytes = exportarDescuentos(reg, c)
     const pd = readWorkbook(bytes).sheets.find((s) => s.name === 'Por día')!
     const fila = pd.rows.findIndex((r) => r?.[7]?.v === 'Restorán Uno')
-    expect(pd.rows[fila][8]).toMatchObject({ v: 'Delivery – Italiano', fill: 'DDEBF7' })
-    expect(pd.rows[fila][20]?.v).toBe('Categoría')
+    expect(pd.rows[fila][8]?.v).toBe('Delivery – Italiano')
+    // Sin marcas de "editado en la app": ni relleno celeste ni columna extra.
+    expect(pd.rows[fila][8]?.fill).toBeUndefined()
+    expect(pd.rows[0].some((x) => /en la app/i.test(String(x?.v ?? '')))).toBe(false)
     const re = importarLibro('export.xlsx', bytes)
     if (!re.ok || re.registro.tipo !== 'descuentos') throw new Error()
     const r = reconciliarEdiciones(re.registro.datos.items, c)

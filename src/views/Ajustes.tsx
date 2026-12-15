@@ -10,6 +10,11 @@ import { BotonMiExcel } from '../components/BotonMiExcel'
 import { crearRespaldo, leerRespaldo, restaurarRespaldo, type Respaldo as RespaldoLeido } from '../lib/respaldo'
 import { toIsoDate, today } from '../lib/dates'
 import { useDatos } from '../state'
+import { totalCambios } from '../lib/cuentas/cambios'
+import { totalCambiosPersonal } from '../lib/cuentas/cambiosPersonal'
+import { PanelCambiosTrabajo } from './Trabajo'
+import { PanelCambiosPersonas } from './Personas'
+import { PanelEdiciones } from './Descuentos'
 
 const NOMBRE: Record<Tipo, string> = { cuentas: 'Cuentas por cobrar', descuentos: 'Descuentos' }
 
@@ -79,6 +84,24 @@ function Bloque({ tipo, r, obsoleto }: { tipo: Tipo; r?: Registro; obsoleto: boo
   )
 }
 
+/** Cambios hechos en la app que aún no están en el Excel: ver, deshacer o exportar. */
+function CambiosHechos() {
+  const { cambios, ediciones, cuentas, descuentos } = useDatos()
+  const hay = (cuentas && totalCambios(cambios) + totalCambiosPersonal(cambios) > 0) || (descuentos && ediciones.ediciones.length > 0)
+  if (!hay) return null
+  return (
+    <Card className="mt-3 text-sm">
+      <h2 className="font-semibold">Cambios sin pasar al Excel</h2>
+      <p className="mt-1 text-slate-600 dark:text-slate-300">Para revisarlos, deshacerlos o descargar tu Excel con ellos.</p>
+      <div className="mt-3 space-y-2">
+        <PanelCambiosTrabajo />
+        <PanelCambiosPersonas />
+        <PanelEdiciones />
+      </div>
+    </Card>
+  )
+}
+
 export default function Ajustes() {
   const { cuentas, descuentos, obsoletos, persistido } = useDatos()
   const [fotos, setFotos] = useMostrarFotos()
@@ -100,6 +123,7 @@ export default function Ajustes() {
         <Bloque tipo="descuentos" r={descuentos} obsoleto={obsoletos.includes('descuentos')} />
         <Bloque tipo="cuentas" r={cuentas} obsoleto={obsoletos.includes('cuentas')} />
 
+        <CambiosHechos />
         <Exportar />
 
         <Preferencias />

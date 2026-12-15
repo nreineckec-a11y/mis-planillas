@@ -49,7 +49,6 @@ const COLOR_ESTADO: Record<string, string> = {
   Programada: 'bg-sky-100 text-sky-800 dark:bg-sky-900/60 dark:text-sky-200',
   otro: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
 }
-const CHIP_APP = 'bg-violet-100 text-violet-800 dark:bg-violet-900/60 dark:text-violet-200'
 const INPUT = 'min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-base dark:border-slate-700 dark:bg-slate-950'
 const BOTON = 'min-h-12 w-full rounded-xl bg-teal-700 font-semibold text-white active:bg-teal-800 disabled:opacity-50 dark:bg-teal-600'
 const BOTON_SEC = 'min-h-12 w-full rounded-xl border border-slate-300 font-semibold dark:border-slate-700'
@@ -58,7 +57,7 @@ const sugerirRecargo = (f: Ymd): 25 | 50 => (weekday(f) >= 5 ? 50 : 25)
 const fmtH = (n: number) => horas(Math.round(n * 100) / 100)
 
 export default function Trabajo() {
-  const { cuentas, cargando, cambios } = useDatos()
+  const { cuentas, cargando } = useDatos()
   const [vista, setVista] = useState<'he' | 'comp'>('he')
   const he = cuentas?.datos.horasExtra ?? []
   const comp = cuentas?.datos.compensatorias ?? []
@@ -94,7 +93,6 @@ export default function Trabajo() {
           ]}
         />
       </Header>
-      {totalCambios(cambios) > 0 && <PanelCambios />}
       {vista === 'he' ? (
         hojaHE ? (
           <>
@@ -158,12 +156,12 @@ function SelectorOrden({ orden, onChange }: { orden: Orden; onChange: (o: Orden)
 
 // ---------- Cambios pendientes de pasar al Excel ----------
 
-function PanelCambios() {
+export function PanelCambiosTrabajo() {
   const { cambios, cuentas, actualizarCambios } = useDatos()
   const [abierto, setAbierto] = useState(false)
   const [copiado, setCopiado] = useState<boolean | null>(null)
   const [confirmar, setConfirmar] = useState(false)
-  if (!cuentas) return null
+  if (!cuentas || totalCambios(cambios) === 0) return null
   const datos = cuentas.datos
   const n = totalCambios(cambios)
   const huerfanas = cambios.marcas.filter((m) => !marcaVigente(datos, m)).length
@@ -173,15 +171,15 @@ function PanelCambios() {
       <button
         type="button"
         onClick={() => setAbierto(true)}
-        className="mx-4 mt-3 flex min-h-12 w-[calc(100%-2rem)] items-center justify-between gap-3 rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-left text-sm text-violet-900 dark:border-violet-900 dark:bg-violet-950/60 dark:text-violet-100"
+        className="flex min-h-12 w-full items-center justify-between gap-3 rounded-xl border border-slate-200 px-3 py-2 text-left text-sm dark:border-slate-700"
       >
         <span>
-          <b>{n === 1 ? '1 cambio hecho' : `${n} cambios hechos`} en la app</b> {n === 1 ? 'aún no está' : 'aún no están'} en el Excel
+          <b>Trabajo</b> · {n === 1 ? '1 cambio' : `${n} cambios`}
           {huerfanas > 0 && <span className="block text-xs text-amber-700 dark:text-amber-400">⚠︎ {huerfanas} no encuentran su fila en el Excel</span>}
         </span>
         <span aria-hidden>›</span>
       </button>
-      <Sheet open={abierto} onClose={() => setAbierto(false)} titulo="Cambios hechos en la app">
+      <Sheet open={abierto} onClose={() => setAbierto(false)} titulo="Cambios en Trabajo">
         <p className="text-sm text-slate-600 dark:text-slate-300">
           Se guardan en el teléfono y se mantienen aunque cargues un Excel nuevo. Cuando el Excel que cargues ya los incluya, la app los quita sola.
         </p>
@@ -470,7 +468,6 @@ function FilaHE({ hoja, f, marcada, onToggle, onAbrir }: { hoja: HojaHEVista; f:
           </div>
           {f.liquidacion && <div className="text-xs text-slate-500 dark:text-slate-400">Liquidación: {f.liquidacion}</div>}
           {f.observaciones && <div className="mt-1 text-xs italic text-slate-500 dark:text-slate-400">{f.observaciones}</div>}
-          {f.origen === 'app' && <Etiqueta className={cx('mt-1', CHIP_APP)}>Agregado en la app</Etiqueta>}
         </div>
         <div className="shrink-0 text-right">
           <div className="font-bold tabular-nums">{m === null ? '—' : clp(m)}</div>
@@ -832,7 +829,6 @@ function FilaComp({ f, onAbrir }: { f: FilaCompCalc<FilaCompVista>; onAbrir?: ()
             {f.horasTomadas > 0 && ` · tomadas ${horas(f.horasTomadas)}`}
           </div>
           {f.observaciones && <div className="mt-1 text-xs italic text-slate-500 dark:text-slate-400">{f.observaciones}</div>}
-          {f.origen === 'app' && <Etiqueta className={cx('mt-1', CHIP_APP)}>Agregado en la app</Etiqueta>}
         </div>
         <div className="shrink-0 text-right">
           <div className="font-bold tabular-nums">{f.saldo === null ? '—' : horas(f.saldo)}</div>
