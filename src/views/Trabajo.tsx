@@ -471,7 +471,6 @@ function FilaHE({ hoja, f, marcada, onToggle, onAbrir }: { hoja: HojaHEVista; f:
           {f.liquidacion && <div className="text-xs text-slate-500 dark:text-slate-400">Liquidación: {f.liquidacion}</div>}
           {f.observaciones && <div className="mt-1 text-xs italic text-slate-500 dark:text-slate-400">{f.observaciones}</div>}
           {f.origen === 'app' && <Etiqueta className={cx('mt-1', CHIP_APP)}>Agregado en la app</Etiqueta>}
-          {f.modificado && <Etiqueta className={cx('mt-1', CHIP_APP)}>Cambiado en la app · Excel: {f.estadoExcel ?? 'sin estado'}</Etiqueta>}
         </div>
         <div className="shrink-0 text-right">
           <div className="font-bold tabular-nums">{m === null ? '—' : clp(m)}</div>

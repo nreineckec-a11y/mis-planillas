@@ -464,7 +464,6 @@ function TarjetaDescuento({ d, dias, onClick }: { d: Descuento; dias?: string; o
           <div className="mt-1 text-xs text-slate-500 dark:text-slate-400">{textoTope(d)}</div>
           {d.dia === 'especificas' && d.fechaEspecifica && <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">📅 {d.fechaEspecifica}</div>}
           {dias && <div className="mt-1 text-xs font-semibold text-teal-700 dark:text-teal-400">📆 {dias}</div>}
-          {d.editados?.length ? <div className="mt-1 text-xs text-violet-700 dark:text-violet-300">✏️ editado en la app</div> : null}
         </div>
         <div className="shrink-0 text-right">
           <div className="text-2xl font-bold tabular-nums text-teal-700 dark:text-teal-400">{valorDescuento(d)}</div>
@@ -503,11 +502,6 @@ function DetalleDescuento({ d, onClose, onEditar }: { d: Descuento | null; onClo
           ⚠︎ Dato no verificado: revisa la ficha antes de usarlo.
         </div>
       )}
-      {d.editados?.length ? (
-        <p className="mt-3 text-xs text-violet-700 dark:text-violet-300">
-          ✏️ Editado en la app: {d.editados.map((k) => NOMBRE_CAMPO[k as CampoEditable] ?? k).join(', ')}
-        </p>
-      ) : null}
       <dl className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
         {filas
           .filter(([, v]) => v)

@@ -156,7 +156,6 @@ function FilaItem({ i, marcada, onToggle, onAbrir, accion }: { i: ItemVista; mar
         {i.concepto || <i className="text-slate-400">Sin concepto</i>}
         {!i.direccion && <span className="ml-1 text-xs text-amber-600">(sin dirección)</span>}
         {i.origen === 'app' && <Etiqueta className={cx('ml-1', CHIP_APP)}>nuevo</Etiqueta>}
-        {i.modificado && <Etiqueta className={cx('ml-1', CHIP_APP)}>cambiado en la app</Etiqueta>}
       </span>
       <span className={cx('shrink-0 text-sm font-semibold tabular-nums', n > 0 && 'text-emerald-600 dark:text-emerald-400', n < 0 && 'text-rose-600 dark:text-rose-400')}>
         {i.direccion ? clpSigno(n) : clp(i.monto)}
